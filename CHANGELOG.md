@@ -5,6 +5,11 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.2-rc.1] - 2026-12-06 (Smart Code Reader, pre-release)
+
+Pre-release for testing the Smart Code Reader through the native updater (Include pre-releases). It contains only the
+Smart Code Reader work on top of 0.3.1; the multi-provider work is a separate branch and is not part of it.
+
 ### Added
 - Smart Code Reader (branch `feature/smart-code-reader`): fenced code blocks are detected with a local language
   detector, labelled in new EPUBs (`PYTHON · 4 lines`), and can be opened one by one in a Code Viewer
@@ -29,7 +34,12 @@ versioning: [SemVer](https://semver.org/).
 ### Validation
 - Implemented; 278 automated Lua tests pass. Run in the KOReader 2026.07.1 emulator (Linux, 600x800) on real
   HackerOne reports (Code Viewer, EPUB rendering, export, offline originals, old-download recovery).
-  NOT tested on a physical Kindle.
+  NOT tested on a physical Kindle. The native updater (unchanged) updated v0.3.1 -> this version in the automated
+  end-to-end check (`scripts/e2e_update_check.py`), not yet on a device.
+
+### Known limits
+- No landscape mode, horizontal scrolling or code font choice (TextViewer does not offer them). Emphasis is off by default.
+- Downloads made before this version are recovered from their EPUB on first use (marked "recovered").
 
 ## [0.3.1] - 2026-12-06 (Minimalist Security Library interface)
 

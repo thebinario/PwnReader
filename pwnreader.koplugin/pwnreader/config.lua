@@ -1,7 +1,7 @@
 -- Static configuration and constants. Nothing here touches the filesystem or network.
 
 -- Single source of truth for the plugin version (scripts/bump-version.sh updates it and _meta.lua).
-local VERSION = "0.3.1"
+local VERSION = "0.3.2-rc.1"
 
 return {
     NAME = "PwnReader",
