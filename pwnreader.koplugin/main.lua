@@ -47,6 +47,19 @@ local function guardAll(items)
     return items
 end
 
+-- Smart Code Reader switches (preferences.json, outside the plugin folder).
+local function codeSetting(text, key)
+    return {
+        text = text,
+        keep_menu_open = true,
+        checked_func = function() return require("pwnreader/app").get().prefs:get()[key] end,
+        callback = function()
+            local ok, err = require("pwnreader/app").get().prefs:toggle(key)
+            if not ok then require("pwnreader/ui/common").showError(err) end
+        end,
+    }
+end
+
 local function settingItem(text, key)
     return {
         text = text,
@@ -186,6 +199,16 @@ function PwnReader:addToMainMenu(menu_items)
                     settingItem(_("Check for updates on startup"), "check_on_startup"),
                     settingItem(_("Include pre-releases"), "include_prereleases"),
                     settingItem(_("Keep previous version backup"), "keep_backup"),
+                    {
+                        text = _("Code & Technical Content"),
+                        sub_item_table = {
+                            codeSetting(_("Smart code formatting in new downloads"), "smart_code"),
+                            codeSetting(_("Show line numbers"), "code_numbers"),
+                            codeSetting(_("Wrap long lines"), "code_wrap"),
+                            codeSetting(_("Format JSON (view only)"), "code_json"),
+                            codeSetting(_("Format HTTP bodies (view only)"), "code_http"),
+                        },
+                    },
                 },
             },
             {

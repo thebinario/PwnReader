@@ -15,6 +15,8 @@ return {
     "unit.github_spec",
     "unit.personal_spec",
     "unit.layout_spec",
+    "unit.smart_code_spec",
+    "integration.code_reader_spec",
     "unit.preferences_spec",
     "integration.updater_spec",
     "integration.personal_ui_spec",

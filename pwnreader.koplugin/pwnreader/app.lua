@@ -38,12 +38,17 @@ function App.get()
         allowed_hosts = Config.ALLOWED_HOSTS,
     })
     local library = Library.new(storage)
+    local prefs = require("pwnreader/services/preferences_service").new(storage)
+    local code = require("pwnreader/services/code_block_service").new(storage, prefs)
+    local service = ReportService.new(HackerOne.new(http), library, storage)
+    service:setCode(code, prefs)
     instance = {
         storage = storage,
         library = library,
         personal = require("pwnreader/services/personal_service").new(storage),
-        prefs = require("pwnreader/services/preferences_service").new(storage),
-        service = ReportService.new(HackerOne.new(http), library, storage),
+        prefs = prefs,
+        code = code,
+        service = service,
     }
     return instance
 end

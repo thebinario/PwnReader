@@ -58,6 +58,18 @@ owner-authorised pre-release such as `v0.3.1-rc.1`.
 - `v0.3.1-rc.3`: colour fix + direct Search; approved on the Kindle by the owner.
 - `v0.3.1`: official release (same code as rc.3); tag only with the owner's explicit go-ahead.
 
+## v0.3.2 Smart Code Reader (branch `feature/smart-code-reader`, not released)
+| Item | Status |
+|---|---|
+| Fenced code block extraction, original text preserved | done (automated tests) |
+| Local language detection (declared language first, conservative heuristics) | done (automated tests) |
+| EPUB: language label + `pre.code` class | done (automated tests); CSS support in KOReader's engine **not verified on a device** |
+| Code Viewer on native `TextViewer` (numbers, marked wrapping, JSON/HTTP formatting, Original/Formatted, Prev/Next, export) | done (automated tests, stubbed widgets) |
+| Settings: Code & Technical Content | done |
+| Offline originals (`<id>.code.json`) | done; only for reports downloaded after this feature |
+| Indented Markdown code blocks, XML/HTML pretty-print, syntax highlighting, landscape, horizontal scroll, font family | not implemented (see `docs/SMART_CODE_READER.md`) |
+| Real screenshots, emulator run, Kindle approval | **pending** (no emulator available) |
+
 ## v0.4.0 Multi-provider
 Provider interface already exists (`providers/provider.lua`). Candidates: GitHub Security Advisories,
 Project Zero, PortSwigger Research, RSS feeds, Bugcrowd (access terms must be checked first).

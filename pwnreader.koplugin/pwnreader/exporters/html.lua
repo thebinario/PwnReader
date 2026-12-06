@@ -29,7 +29,7 @@ function Html.metadataTable(r)
 end
 
 -- Returns the XHTML body fragment for the report.
-function Html.renderBody(r)
+function Html.renderBody(r, opts)
     local p = {}
     p[#p + 1] = "<h1>" .. esc(r.title) .. "</h1>"
     p[#p + 1] = Html.metadataTable(r)
@@ -42,7 +42,7 @@ function Html.renderBody(r)
     end
     p[#p + 1] = "<h2>Report</h2>"
     if r.content then
-        p[#p + 1] = Markdown.toHtml(r.content)
+        p[#p + 1] = Markdown.toHtml(r.content, opts)
     else
         p[#p + 1] = "<p><em>No public report body is available.</em></p>"
     end

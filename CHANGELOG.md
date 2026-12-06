@@ -5,6 +5,16 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Smart Code Reader (branch `feature/smart-code-reader`): fenced code blocks are detected with a local language
+  detector, labelled in new EPUBs (`PYTHON · 4 lines`), and can be opened one by one in a Code Viewer
+  (report details -> Code blocks) with numbered lines, marked visual wrapping, JSON/HTTP-body re-indenting,
+  Original/Formatted switch, block navigation and export of the original. Originals are kept offline in
+  `<id>.code.json`. Settings: PwnReader > Settings > Code & Technical Content. See `docs/SMART_CODE_READER.md`.
+
+### Validation
+- Implemented and covered by automated tests only; not run in KOReader, not approved on a Kindle.
+
 ## [0.3.1] - 2026-12-06 (Minimalist Security Library interface)
 
 Official release of the interface introduced in the 0.3.1 pre-releases. Code identical to 0.3.1-rc.3 apart from the version.

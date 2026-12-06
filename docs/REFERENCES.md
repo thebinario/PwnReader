@@ -85,6 +85,18 @@ authenticated mode.
 ## awesome-koreader
 Used for discovery only (e.g. `appstore.koplugin`, `koreader/contrib`). Nothing integrated.
 
+## Smart Code Reader references (analysed 2026-12-06)
+- **KOReader `frontend/ui/widget/textviewer.lua`** (local clone `pwnreader-refs/koreader`): `text_type = "code"` selects the
+  monospace face (`smallinfont`) and `buttons_table`, `title`, `text`, `width/height` are public fields; font size and
+  search live in the viewer's own menu. Used by `ui/code_viewer.lua`. KOReader is AGPL-3.0; nothing was copied, only the API is used.
+- **KOReader `frontend/ui/data/css_tweaks.lua`**: confirms `white-space` is a property the reader engine handles
+  (`normal` is set by its tweaks); `pre-wrap` support is relied on from the approved v0.1.0 EPUBs. crengine's source is
+  not in the local clones, so the new `border-left`/`font-weight` rules are unverified.
+- **Highlight.js, Prism, Pygments**: used only as background for the "declared language first, then score patterns,
+  say plain text when unsure" strategy. Their sources were **not cloned or read in this session** and no code or
+  patterns were copied; the Lua heuristics are original and intentionally small.
+- **QuickRSS / NewsDownloader**: no code-block handling to reuse (checked the EPUB path already in PwnReader).
+
 ## Native updater references (v0.3.0, analysed 2026-12-06)
 GPL-3.0 and unlicensed projects were **studied only**; no code was copied (PwnReader is MIT).
 - **assistant.koplugin** `core/updater.lua`: downloads a ZIP into a temp dir, extracts with `ffi/archiver`

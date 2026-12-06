@@ -101,6 +101,10 @@ Record: Kindle model, firmware, jailbreak, KOReader version, PwnReader version.
 11. [ ] Memory/battery: load 100+ rows, download 5 reports, note behaviour and battery drop.
 12. [ ] Large report (50 KB+ body) downloads and opens without freezing.
 
+## Smart Code Reader checklist (Kindle, branch `feature/smart-code-reader`; not yet run on a device)
+See the numbered list at the end of [SMART_CODE_READER.md](SMART_CODE_READER.md). Automated: `tests/unit/smart_code_spec.lua`,
+`tests/integration/code_reader_spec.lua`. Not done: emulator run and real screenshots (no KOReader emulator here).
+
 ## v0.3.1-rc.2 interface checklist (Kindle)
 Install by OTA from rc.1: PwnReader > Open PwnReader > Updates > enable **Include pre-releases** (Settings or Updates) >
 Check for updates > Download > Install > restart. Then, in PwnReader > **Open PwnReader**:

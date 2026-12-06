@@ -90,6 +90,10 @@ Not measured on a device (see docs/TESTING.md).
 - Hostname check uses LuaSec `cert:extensions()/subject()`; it fails closed if absent but is untested on device.
 
 ## Interface: Minimalist Security Library (v0.3.1-rc.2)
+Smart Code Reader (v0.3.2 branch): `domain/{code_blocks,language_detector,code_format}.lua` (pure) ->
+`services/code_block_service.lua` (originals sidecar, view text, export) -> `ui/code_viewer.lua` (native TextViewer),
+reached from `ui/report_details.lua`; `exporters/markdown.lua` adds labels when `smart_code` is on. See `docs/SMART_CODE_READER.md`.
+
 `ui/shell.lua` (controller) -> `ui/screens/{discover,mylibrary,updates,settings}.lua` (pure builders) -> `ui/layout.lua`
 (primitives in 600 x 800 design space) -> `ui/canvas.lua` (one native KOReader `InputContainer` that paints the display
 list with `Blitbuffer` and `TextWidget`, scales by the real screen size, maps taps to zones, handles swipes and the Back key).

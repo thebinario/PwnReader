@@ -37,6 +37,10 @@ no backend, server or companion app.
 
 Not implemented yet: storage quotas, annotation integration, detailed reading statistics. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
+**Smart Code Reader (in development, branch `feature/smart-code-reader`):** code blocks in reports are labelled by language and
+open in a dedicated Code Viewer with numbered lines and JSON/HTTP formatting, while the original text is always preserved.
+Automated tests only so far; see [docs/SMART_CODE_READER.md](docs/SMART_CODE_READER.md).
+
 ## Install
 
 Copy `pwnreader.koplugin/` into KOReader's `plugins/` directory and restart KOReader. Details and

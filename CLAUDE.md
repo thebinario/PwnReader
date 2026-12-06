@@ -61,6 +61,10 @@ OTA update v0.3.0 -> pre-release `v0.3.1-rc.1` was done on the Kindle and approv
 v0.3.1-rc.3 (Minimalist Security Library UI) was installed by OTA and approved by the owner on a physical Kindle.
 Official `v0.3.1` (same code, release/0.3.1) is prepared; its tag needs the owner's explicit go-ahead.
 
+## Work in progress (branches, not released)
+`feature/smart-code-reader` (Smart Code Reader; docs/SMART_CODE_READER.md) and `feature/multi-provider` (groundwork only).
+Both are unapproved on a Kindle. State of every branch: `docs/BRANCH_STRATEGY.md`.
+
 ## Next steps
 1. Owner confirms the official `v0.3.1` tag; then v0.4.0 Multi-provider, v0.5.0 Study Mode, v0.6.0 Release signing, v1.0.0.
 3. Later: storage quotas, annotation integration, images in EPUB.
