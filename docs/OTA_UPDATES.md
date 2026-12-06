@@ -1,8 +1,8 @@
 # Native updates (OTA)
 
 PwnReader can update itself on the Kindle: **PwnReader > Settings > Software Update**. No computer, cable or
-server of ours is involved. Status: implemented and covered by automated tests; **not validated on a physical
-Kindle yet** (see the checklist in [TESTING.md](TESTING.md)). Updates are never installed without confirmation.
+server of ours is involved. Status: implemented and covered by automated tests; the manual install of v0.3.0 was approved on a Kindle, but
+**the OTA update itself is not validated on a Kindle yet** (pending the v0.3.1-rc.1 test) (see the checklist in [TESTING.md](TESTING.md)). Updates are never installed without confirmation.
 
 ## What the user sees
 - Installed version, latest version, last check, status, download size, release notes.

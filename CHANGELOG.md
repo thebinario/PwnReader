@@ -5,7 +5,7 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.3.0] - Personal Library + Native Updater (not released: awaiting physical-Kindle approval)
+## [0.3.0] - 2026-12-06 (Personal Library + Native Updater)
 
 ### Added
 - **Native updater** (PwnReader > Settings > Software Update): checks this project's GitHub Releases, shows
@@ -38,6 +38,10 @@ versioning: [SemVer](https://semver.org/).
 ### Security
 - Updater treats a package as untrusted data. A checksum published next to the ZIP proves integrity, **not** who
   published it; signed releases are a future step.
+
+### Validation
+- Installed, tested and approved on a physical Kindle by the project owner (manual install; no device model, firmware
+  or KOReader version was recorded). The OTA update path itself is validated separately with a pre-release.
 
 ### Not included in 0.3.0
 - Storage quotas, KOReader annotation integration and detailed reading statistics from the original Personal
