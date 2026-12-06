@@ -94,6 +94,7 @@ function Shell.show(plugin, app, opts)
             rows[#rows + 1] = { severity_label = severityLabel(r.severity), bounty = Report.formatBounty(r),
                 title = r.title, provider = provider, status = s, date = date }
         end
+        local query_words = table.concat(Query.textWords(d.spec.text), " ")
         local chips = {}
         for _i, c in ipairs({ { "all", _("All") }, { "unread", _("Unread") }, { "reading", _("Reading") }, { "read", _("Read") } }) do
             chips[#chips + 1] = { id = c[1], label = c[2], active = d.chip == c[1] }
@@ -114,7 +115,8 @@ function Shell.show(plugin, app, opts)
             left_note = string.format(_("%d of %s"), #d.reports, total)
         end
         return Discover.build{
-            ctx = ctx(), title = _("Discover"), filters_label = _("Filters") .. " ›", chips = chips, rows = rows,
+            ctx = ctx(), title = query_words ~= "" and (_("Search: ") .. query_words) or _("Discover"),
+            filters_label = _("Filters") .. " ›", search_label = _("Search"), chips = chips, rows = rows,
             page = d.page, pages = pages, more = d.cursor ~= nil and d.page == pages and #d.reports < Config.HACKERONE.MAX_LOADED,
             density = prefs().density, show_date = prefs().show_date, empty = empty, retry = retry,
             labels = { reading = _("Reading") }, left_note = left_note,
@@ -317,6 +319,21 @@ function Shell.show(plugin, app, opts)
                 render()
                 loadFirst()
             end })
+        end,
+        search = function()
+            Common.prompt{
+                title = _("Search reports"), input = table.concat(Query.textWords(st.disc.spec.text), " "),
+                hint = _("e.g. ssrf metadata"),
+                description = _("Searches all publicly disclosed HackerOne reports. All words must match. Other filters stay; leave empty to clear the search."),
+                on_ok = function(text)
+                    local spec = Query.copy(st.disc.spec)
+                    spec.text = (#Query.textWords(text) > 0) and text or nil
+                    st.disc.spec, st.disc.loaded, st.disc.reports, st.disc.cursor = spec, false, {}, nil
+                    st.disc.error, st.disc.chip = nil, "all"
+                    render()
+                    loadFirst()
+                end,
+            }
         end,
         chip = function(id) st.disc.chip, st.disc.page = id, 1; render() end,
         prev = function() if st.disc.page > 1 then st.disc.page = st.disc.page - 1; render() end end,

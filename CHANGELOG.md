@@ -7,6 +7,11 @@ versioning: [SemVer](https://semver.org/).
 
 ## [0.3.1-rc.3] - 2026-12-06 (pre-release: fixes the inverted colours of rc.2)
 
+### Added
+- Discover has a direct **Search** button next to Filters: one prompt, then the server-side search runs (other filters
+  are kept; an empty query clears it) and the active query is shown in the title. Before, searching meant
+  Filters > Keywords > OK > "Apply and search".
+
 ### Fixed
 - The new interface appeared in "dark mode" (inverted) on the Kindle although KOReader's night mode was off. Cause:
   colours were drawn with `Blitbuffer.gray(luminance)`, whose scale is inverted (0 = white). They now use KOReader's

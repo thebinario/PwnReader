@@ -93,10 +93,13 @@ function Layout.frame(ctx, title, active, opts)
     b:line(20, 117, 580, 117, "#222", 2)
     b:text(580, 80, ctx.close or "Close", 18, { anchor = "end", fill = "#555" })
     b:zone(440, 40, 150, 66, "close")
-    b:text(20, 155, title, 28, { bold = true })
-    if opts.title_action then
-        b:text(580, 155, opts.title_action.label, 20, { anchor = "end" })
-        b:zone(400, 128, 190, 40, opts.title_action.action)
+    b:text(20, 155, title, 28, { bold = true, max_w = opts.title_max_w })
+    -- Right-aligned actions on the title row, rightmost first: { {label, action, w}, ... }
+    local right = 580
+    for _, a in ipairs(opts.title_actions or {}) do
+        b:text(right, 155, a.label, 20, { anchor = "end" })
+        b:zone(right - a.w, 128, a.w + 10, 40, a.action)
+        right = right - a.w - 14
     end
     return b, function() Layout.nav(b, ctx, active) end
 end

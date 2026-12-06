@@ -9,7 +9,9 @@ local Discover = {}
 Discover.PAGE_ROWS = { comfortable = 5, compact = 7 }
 
 function Discover.build(m)
-    local b, nav = Layout.frame(m.ctx, m.title, "discover", { title_action = { label = m.filters_label, action = "filters" } })
+    local b, nav = Layout.frame(m.ctx, m.title, "discover", { title_max_w = m.search_label and 230 or nil,
+        title_actions = { { label = m.filters_label, action = "filters", w = 100 },
+            m.search_label and { label = m.search_label, action = "search", w = 90 } or nil } })
 
     local x = 20
     for _, chip in ipairs(m.chips) do
