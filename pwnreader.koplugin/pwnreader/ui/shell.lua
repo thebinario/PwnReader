@@ -100,7 +100,7 @@ function Shell.show(plugin, app, opts)
             local program = r.program or r.program_handle
             local provider = providerName(r.provider) .. (program and (" · " .. program) or "")
                 .. (r.partial and (" · " .. _("excerpt")) or "")
-            rows[#rows + 1] = { severity_label = severityLabel(r.severity), bounty = Report.formatBounty(r),
+            rows[#rows + 1] = { severity_label = (not r.severity and (r.provider == "projectzero" or r.provider == "portswigger")) and _("RESEARCH") or severityLabel(r.severity), bounty = Report.formatBounty(r),
                 title = r.title, provider = provider, status = s, date = date }
         end
         local query_words = table.concat(Query.textWords(d.spec.text), " ")

@@ -483,7 +483,7 @@ describe("Shell: report providers and the source filter", function()
         pick.callback()
         eq(#state.urls, 1); contains(state.urls[1], "portswigger.net")
         local t2 = texts(st.canvas.model)
-        contains(t2, "excerpt"); eq(t2:find("Report 1", 1, true), nil)
+        contains(t2, "excerpt"); contains(t2, "RESEARCH"); eq(t2:find("UNRATED", 1, true), nil); eq(t2:find("Report 1", 1, true), nil)
         eq(#st.canvas.model.zones > 0, true)
     end)
 
