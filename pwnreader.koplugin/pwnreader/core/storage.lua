@@ -35,10 +35,14 @@ function Storage.sanitizeFilename(name, limit)
     return name
 end
 
--- Report ids are numeric on HackerOne; anything else is rejected outright.
+-- Report ids: numeric on HackerOne, or "<source>-<token>" (lowercase letters, digits, hyphens) for the other
+-- sources, e.g. "ghsa-9239-v992-p74f", "pz-0123456789abcdef". They become file names, so nothing else
+-- (dots, slashes, uppercase, spaces) is ever accepted.
 function Storage.validReportId(id)
     id = tostring(id or "")
-    return id:match("^%d+$") ~= nil and #id <= 12
+    if id:match("^%d+$") then return #id <= 12 end
+    return #id <= 64 and id:match("^[a-z][a-z0-9]*%-[a-z0-9][a-z0-9%-]*$") ~= nil and not id:find("%-%-")
+        and id:sub(-1) ~= "-"
 end
 
 -- Join a base directory and a single relative component, refusing traversal.

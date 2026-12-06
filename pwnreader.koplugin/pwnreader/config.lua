@@ -12,6 +12,21 @@ return {
     -- Only these hosts (and their subdomains) may be contacted.
     ALLOWED_HOSTS = { "hackerone.com" },
 
+    -- Report sources. Non-HackerOne sources are OFF until the user enables them (Settings > Report providers).
+    -- Hosts below are contacted only for an enabled source and only with the exact-host allowlist.
+    SOURCES = {
+        { id = "hackerone", name = "HackerOne", short = "Discover", default_enabled = true },
+        { id = "ghsa", name = "GitHub Security Advisories", short = "Advisories", default_enabled = false,
+          note = "reviewed advisories; severity filter on the server, keyword search on loaded items" },
+        { id = "projectzero", name = "Google Project Zero", short = "Project Zero", default_enabled = false,
+          url = "https://projectzero.google/feed.xml", host = "projectzero.google", max_bytes = 1536 * 1024,
+          report_prefix = "pz" },
+        { id = "portswigger", name = "PortSwigger Research", short = "PortSwigger", default_enabled = false,
+          url = "https://portswigger.net/research/rss", host = "portswigger.net", max_bytes = 512 * 1024,
+          report_prefix = "ps", note = "the feed publishes excerpts only" },
+    },
+    SOURCE_HOSTS = { "api.github.com", "projectzero.google", "portswigger.net" },
+
     HACKERONE = {
         GRAPHQL_URL = "https://hackerone.com/graphql",
         REPORT_URL = "https://hackerone.com/reports/%s.json",

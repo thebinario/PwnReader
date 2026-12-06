@@ -141,6 +141,89 @@ function Report.fromReportJson(doc, provider)
     }
 end
 
+-- GitHub Security Advisory (REST "global advisory" object). Ids are namespaced: "ghsa-xxxx-xxxx-xxxx".
+function Report.fromAdvisory(doc, provider)
+    if type(doc) ~= "table" or type(doc.ghsa_id) ~= "string" then return nil end
+    local ghsa = doc.ghsa_id
+    if not ghsa:match("^GHSA%-%w%w%w%w%-%w%w%w%w%-%w%w%w%w$") then return nil end
+    local title = oneLine(doc.summary, 300)
+    local url = type(doc.html_url) == "string" and doc.html_url or nil
+    if not title or not url or not url:match("^https://github%.com/advisories/GHSA%-[%w%-]+$") then return nil end
+    local cwe_id, cwe_name
+    if type(doc.cwes) == "table" and type(doc.cwes[1]) == "table" then
+        cwe_id = type(doc.cwes[1].cwe_id) == "string" and doc.cwes[1].cwe_id:match("^CWE%-%d+$") or nil
+        cwe_name = oneLine(doc.cwes[1].name, 200)
+    end
+    local cves = {}
+    if type(doc.cve_id) == "string" and doc.cve_id:match("^CVE%-%d+%-%d+$") then cves[1] = doc.cve_id end
+    local pkgs, md = {}, {}
+    if type(doc.vulnerabilities) == "table" then
+        for i, v in ipairs(doc.vulnerabilities) do
+            if i > 20 then break end
+            local p = type(v) == "table" and type(v.package) == "table" and v.package or nil
+            local name = p and oneLine(p.name, 120)
+            if name then
+                local eco = oneLine(p.ecosystem, 40)
+                local label = (eco and (eco .. ": ") or "") .. name
+                pkgs[#pkgs + 1] = label
+                local line = "- " .. label
+                if type(v.vulnerable_version_range) == "string" then line = line .. " — vulnerable: " .. (oneLine(v.vulnerable_version_range, 80) or "?") end
+                if type(v.first_patched_version) == "string" then line = line .. ", patched in " .. (oneLine(v.first_patched_version, 60) or "?") end
+                md[#md + 1] = line
+            end
+        end
+    end
+    local body = cleanText(doc.description, 200000) or ""
+    local parts = { body }
+    if #md > 0 then parts[#parts + 1] = "## Affected packages\n\n" .. table.concat(md, "\n") end
+    local refs = {}
+    if type(doc.references) == "table" then
+        for i, r in ipairs(doc.references) do
+            if i > 30 then break end
+            if type(r) == "string" and #r <= 500 and r:match("^https?://[^/%s]") and not r:find("[%c%s<>\"]") then refs[#refs + 1] = "- " .. r end
+        end
+    end
+    if #refs > 0 then parts[#parts + 1] = "## References\n\n" .. table.concat(refs, "\n") end
+    local score = type(doc.cvss) == "table" and toNumber(doc.cvss.score) or nil
+    return {
+        id = ghsa:lower(),
+        provider = provider or "ghsa",
+        title = title,
+        url = url,
+        program = pkgs[1],
+        severity = toSeverity(doc.severity),
+        severity_score = score,
+        category = cwe_name,
+        cwe = cwe_id,
+        disclosed_at = oneLine(doc.published_at, 40),
+        summary = nil,
+        content = cleanText(table.concat(parts, "\n\n"), 1024 * 1024),
+        cve_ids = cves,
+    }
+end
+
+-- One entry of an RSS/Atom feed (see domain/feed.lua). `src` = { id = "projectzero", name = "Project Zero" }.
+-- Ids are "<source>-<first 16 hex of SHA-256 of the entry id>" so they are filename-safe and stable.
+function Report.fromFeedEntry(entry, src)
+    if type(entry) ~= "table" or type(src) ~= "table" then return nil end
+    local title = oneLine(entry.title, 300)
+    local link = entry.link
+    if not title or type(link) ~= "string" or not link:match("^https?://[^/%s]") then return nil end
+    local Sha256 = require("pwnreader/core/sha256")
+    local id = src.id .. "-" .. Sha256.hex(tostring(entry.id or link)):sub(1, 16)
+    local content = entry.content
+    if not content or content == "" then
+        local excerpt = entry.summary_markdown or entry.summary
+        content = (excerpt and (excerpt .. "\n\n") or "")
+            .. "_Only an excerpt is published in the feed. Full article: " .. link .. "_"
+    end
+    return {
+        id = id, provider = src.id, title = title, url = link, program = src.name,
+        disclosed_at = oneLine(entry.published, 40), summary = cleanText(entry.summary, 1500),
+        content = cleanText(content, 1024 * 1024),
+    }
+end
+
 -- Overlay detail fields onto a list-view report without losing list-only data (currency etc.).
 function Report.merge(base, detail)
     local out = {}

@@ -25,7 +25,14 @@ function ReportService:lookupProgram(handle)
     return self.provider:lookupProgram(handle)
 end
 
+-- Non-HackerOne sources (ids like "ghsa-...", "pz-...") are served by the source service.
+function ReportService:setSources(sources) self.sources = sources end
+
 function ReportService:details(id)
+    if not tostring(id):match("^%d+$") then
+        if not self.sources then return nil, Errors.new(K.UNSUPPORTED, "this source is not available") end
+        return self.sources:details(tostring(id))
+    end
     return self.provider:getReport(id)
 end
 
@@ -33,7 +40,7 @@ end
 -- Returns the stored EPUB path.
 function ReportService:download(id, report)
     if not report or not report.content then
-        local detail, err = self.provider:getReport(id)
+        local detail, err = self:details(id)
         if not detail then return nil, err end
         report = Report.merge(report, detail)
     end
