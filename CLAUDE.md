@@ -65,4 +65,5 @@ License: MIT (chosen by the assistant as a default; owner may change).
 - HackerOne public search serves max 50 results per query (we honour `hasNextPage`); counts cap at 10,000.
 - Taxonomy is static (verified 2026-12-06) and can go stale; no emulator was available to run KOReader UI.
 - HackerOne endpoints are undocumented and may change or add bot protection.
-- `os.execute`-based fs helper in tests/helpers/env.lua and luacheck are unexercised here (CI only).
+- CI (feature/cicd run 47664348662): luacheck, Linux LuaJIT suite and build passed on GitHub. StyLua is advisory
+  (code predates it). `release.yml` has NOT run yet: it is only exercised by a real tag push (needs owner approval).
