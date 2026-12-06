@@ -8,16 +8,15 @@ Installed, tested and approved by the project owner on a physical Kindle (detail
 | Item | Status |
 |---|---|
 | Repo structure, docs, references | done |
-| Plugin recognised by KOReader, menu entry | done (device check pending) |
-| HTTPS client, real HackerOne integration | done (device check pending) |
+| Plugin recognised by KOReader, menu entry | done (approved on Kindle) |
+| HTTPS client, real HackerOne integration | done (approved on Kindle) |
 | Listing, pagination, details | done |
-| Download as EPUB, offline reading | done (device check pending) |
+| Download as EPUB, offline reading | done (approved on Kindle) |
 | ZIP package | done (`scripts/package.py`) |
 | Image download into EPUB | todo (moved to v0.1.x; needs size/budget limits) |
 | Public comments | blocked: not exposed by the anonymous `.json` endpoint |
 
-## v0.2.0 Report Explorer: implemented, awaiting Kindle approval
-Do not start v0.3.0 before the owner approves v0.2.0 on the physical device.
+## v0.2.0 Report Explorer: approved on a physical Kindle
 
 | Item | Source support (verified live 2026-12-06) | Status |
 |---|---|---|

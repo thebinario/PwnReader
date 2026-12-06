@@ -16,7 +16,7 @@ versioning: [SemVer](https://semver.org/).
 - Plugin version has a single source (`config.lua`); `_meta.lua` carries a checked copy; user agent is derived.
 - `scripts/package.py` now delegates to the release tooling and also writes the `.sha256`.
 
-## [0.2.0] - 2026-12-06 (Report Explorer, pending physical-device approval)
+## [0.2.0] - 2026-12-06 (Report Explorer)
 
 ### Added
 - **Search Reports**: keyword search over all publicly disclosed HackerOne reports (all words must match).
@@ -40,6 +40,10 @@ versioning: [SemVer](https://semver.org/).
   v0.1.0 used `substate: resolved`, which hid informative/duplicate/not-applicable disclosures.
 - Page size 25. Release asset is now named `PwnReader-v<version>.zip`.
 - `ui/reports.lua` was generalised and renamed `ui/results.lua`.
+
+### Validation
+- Installed, tested and approved on a physical Kindle by the project owner. No device model, firmware or
+  KOReader version was recorded.
 
 ### Notes
 - HackerOne's anonymous search serves at most the first 50 results of a query and signals the end with

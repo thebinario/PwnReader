@@ -48,7 +48,7 @@ re-verify any KOReader API used against the source, update docs/CHANGELOG.
 ## State (2026-12-06)
 v0.1.0: approved by the owner on a physical Kindle (tag `v0.1.0`).
 v0.2.0 Report Explorer: implemented, 134 automated tests + live contract check passing, package
-`dist/PwnReader-v0.2.0.zip` built. **Awaiting the owner's approval on the Kindle. Do NOT start v0.3.0 before that.**
+`dist/PwnReader-v0.2.0.zip` built. **Approved by the owner on a physical Kindle.** v0.3.0 may start after the v0.2.0 release is published.
 
 ## Next steps
 1. Owner runs the v0.2.0 checklist in `docs/TESTING.md` on the Kindle; fix findings.

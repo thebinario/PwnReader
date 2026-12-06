@@ -13,8 +13,7 @@ A native [KOReader](https://github.com/koreader/koreader) plugin that lets you b
 HackerOne vulnerability disclosures offline on an e-ink Kindle. Everything runs on the device, in Lua. There is
 no backend, server or companion app.
 
-> **Status:** v0.1.0 was approved on a physical Kindle. **v0.2.0 (Report Explorer) is implemented and passes the
-> automated tests and a live contract check against HackerOne, but has not been approved on a Kindle yet.**
+> **Status:** v0.1.0 and v0.2.0 (Report Explorer) were both tested and approved on a physical Kindle by the owner.
 > The on-device checklist is in [docs/TESTING.md](docs/TESTING.md).
 
 ## What works
