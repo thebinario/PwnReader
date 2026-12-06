@@ -5,6 +5,18 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1-rc.3] - 2026-12-06 (pre-release: fixes the inverted colours of rc.2)
+
+### Fixed
+- The new interface appeared in "dark mode" (inverted) on the Kindle although KOReader's night mode was off. Cause:
+  colours were drawn with `Blitbuffer.gray(luminance)`, whose scale is inverted (0 = white). They now use KOReader's
+  named gray constants (white page, black ink), so KOReader's own night mode also works as expected.
+- Shorthand design colours such as `#ccc`, `#aaa` and `#222` were mapped to black; they are now expanded correctly.
+
+### Validation
+- Automated: 237 Lua tests, including a regression test that fails if `Blitbuffer.gray` is used again.
+- Not validated on a Kindle yet.
+
 ## [0.3.1-rc.2] - 2026-12-06 (pre-release: Minimalist Security Library interface)
 
 ### Added
@@ -33,6 +45,8 @@ versioning: [SemVer](https://semver.org/).
 - Test JSON helper no longer turns `false` into `null` (test-only).
 
 ### Validation
+- Owner installed it on a Kindle through the native updater and reported the interface rendered inverted ("dark mode")
+  and looked bad; fixed in 0.3.1-rc.3. No other findings were reported.
 - Automated: 236 Lua tests (layout fidelity against the mockups, shell navigation with stubbed widgets, preferences,
   and all earlier regression tests), tooling tests, and an end-to-end update from the real v0.3.1-rc.1 tree.
 - Not validated inside KOReader or on a Kindle: no emulator was available; the drawing code (`ui/canvas.lua`) has only

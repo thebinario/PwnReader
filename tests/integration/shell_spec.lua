@@ -13,7 +13,11 @@ local function setup()
         for k, v in pairs(extra or {}) do c[k] = v end
         return c
     end
-    package.loaded["ffi/blitbuffer"] = { COLOR_WHITE = 1, COLOR_BLACK = 0, gray = function(v) return v end }
+    local bbc = {}
+    for _, n in ipairs({ "COLOR_WHITE", "COLOR_GRAY_E", "COLOR_LIGHT_GRAY", "COLOR_GRAY_B", "COLOR_GRAY_9", "COLOR_GRAY",
+        "COLOR_GRAY_5", "COLOR_DARK_GRAY", "COLOR_BLACK" }) do bbc[n] = n end
+    bbc.gray = function() error("Blitbuffer.gray must not be used: its scale is inverted") end
+    package.loaded["ffi/blitbuffer"] = bbc
     package.loaded["ui/font"] = { getFace = function(_, name, size) return { size = size } end }
     package.loaded["ui/geometry"] = { new = function(_, t) return t end }
     package.loaded["ui/gesturerange"] = { new = function(_, t) return t end }
@@ -292,6 +296,22 @@ describe("Shell: Library, Updates and Settings", function()
 end)
 
 describe("Canvas", function()
+    it("paints light-on-dark correctly: white page, black ink, never the inverted Blitbuffer.gray scale", function()
+        setup()
+        package.loaded["pwnreader/ui/canvas"] = nil
+        local Canvas = require("pwnreader/ui/canvas")
+        eq(Canvas.colorName("#f5f5f5"), "COLOR_WHITE"); eq(Canvas.colorName("white"), "COLOR_WHITE")
+        eq(Canvas.colorName("#171717"), "COLOR_BLACK"); eq(Canvas.colorName("#222"), "COLOR_BLACK")
+        eq(Canvas.colorName("#ebebeb"), "COLOR_GRAY_E"); eq(Canvas.colorName("#ccc"), "COLOR_LIGHT_GRAY")
+        eq(Canvas.colorName("#555"), "COLOR_GRAY_5"); eq(Canvas.colorName("#888"), "COLOR_GRAY")
+        local painted
+        local bb = setmetatable({}, { __index = function(_, k) return function(_, ...)
+            if k == "paintRect" and not painted then painted = { ... } end end end })
+        local c = Canvas:new{ model = { prims = { { t = "rect", x = 0, y = 0, w = 600, h = 800, fill = "#f5f5f5", sw = 1 } }, zones = {} } }
+        c:paintTo(bb, 0, 0)
+        eq(painted[5], "COLOR_WHITE", "page background is white")
+    end)
+
     it("maps taps to design coordinates on a larger screen and ignores taps outside any zone", function()
         setup()
         package.loaded["device"].screen.getWidth = function() return 1200 end

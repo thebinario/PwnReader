@@ -21,13 +21,33 @@ local Canvas = InputContainer:extend{
     modal = false,
 }
 
-local function gray(hex)
-    if hex == "white" then return Blitbuffer.COLOR_WHITE end
+-- Design colors map to KOReader's NAMED gray constants (all used by KOReader's own widgets). Do not use
+-- Blitbuffer.gray(): its argument is a darkness level (0 = white), which rendered the first version inverted.
+-- Each entry: { luminance 0..1, constant name }.
+local LEVELS = {
+    { 1.00, "COLOR_WHITE" }, { 0.93, "COLOR_GRAY_E" }, { 0.80, "COLOR_LIGHT_GRAY" }, { 0.73, "COLOR_GRAY_B" },
+    { 0.60, "COLOR_GRAY_9" }, { 0.53, "COLOR_GRAY" }, { 0.33, "COLOR_GRAY_5" }, { 0.27, "COLOR_DARK_GRAY" },
+    { 0.00, "COLOR_BLACK" },
+}
+
+function Canvas.colorName(hex)
+    if hex == "white" then return "COLOR_WHITE" end
+    hex = tostring(hex)
+    local short = hex:match("^#(%x%x%x)$")
+    if short then hex = "#" .. short:gsub("(%x)", "%1%1") end -- "#ccc" -> "#cccccc"
     local r, g, b = hex:match("^#(%x%x)(%x%x)(%x%x)$")
-    if not r then return Blitbuffer.COLOR_BLACK end
+    if not r then return "COLOR_BLACK" end
     local lum = (tonumber(r, 16) * 0.299 + tonumber(g, 16) * 0.587 + tonumber(b, 16) * 0.114) / 255
-    return Blitbuffer.gray(lum)
+    if lum >= 0.95 then return "COLOR_WHITE" end -- the #f5f5f5 page background: plain white
+    local best, dist = LEVELS[1][2], math.huge
+    for _, l in ipairs(LEVELS) do
+        local d = math.abs(l[1] - lum)
+        if d < dist then best, dist = l[2], d end
+    end
+    return best
 end
+
+local function gray(hex) return Blitbuffer[Canvas.colorName(hex)] end
 
 function Canvas:init()
     self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
