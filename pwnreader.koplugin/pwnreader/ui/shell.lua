@@ -18,7 +18,7 @@ local _ = require("gettext")
 local Shell = {}
 
 local SEVERITY_LABEL = { critical = "CRITICAL", high = "HIGH", medium = "MEDIUM", low = "LOW", none = "INFO" }
-local PROVIDER_NAME = { hackerone = "HackerOne" }
+local PROVIDER_NAME = { hackerone = "HackerOne", ghsa = "GitHub Advisory", projectzero = "Project Zero", portswigger = "PortSwigger" }
 
 local function severityLabel(sev) return SEVERITY_LABEL[sev] or _("UNRATED") end
 local function providerName(id) return PROVIDER_NAME[id] or tostring(id or "") end
@@ -49,7 +49,7 @@ function Shell.show(plugin, app, opts)
     local st = {
         tab = opts.tab or "discover",
         disc = { spec = opts.spec or Query.new(), reports = {}, cursor = nil, total = nil, total_exact = false,
-            page = 1, chip = "all", loaded = false, error = nil },
+            page = 1, chip = "all", loaded = false, error = nil, source = "all", warnings = nil, stale = false },
         canvas = nil,
     }
     local render, loadFirst
@@ -80,6 +80,14 @@ function Shell.show(plugin, app, opts)
 
     local function pageCount(n) return math.max(1, math.ceil(n / perPage())) end
 
+    local function multiSource() return app.sources ~= nil and #app.sources:enabledList() > 1 end
+
+    local function sourceShort(id)
+        if id == "all" then return _("All sources") end
+        for _i, c in ipairs(Config.SOURCES) do if c.id == id then return c.short end end
+        return id
+    end
+
     local function discoverModel()
         local d = st.disc
         local all = visibleReports()
@@ -91,7 +99,8 @@ function Shell.show(plugin, app, opts)
             local s, date = statusOf(r)
             local program = r.program or r.program_handle
             local provider = providerName(r.provider) .. (program and (" · " .. program) or "")
-            rows[#rows + 1] = { severity_label = severityLabel(r.severity), bounty = Report.formatBounty(r),
+                .. (r.partial and (" · " .. _("excerpt")) or "")
+            rows[#rows + 1] = { severity_label = (not r.severity and (r.provider == "projectzero" or r.provider == "portswigger")) and _("RESEARCH") or severityLabel(r.severity), bounty = Report.formatBounty(r),
                 title = r.title, provider = provider, status = s, date = date }
         end
         local query_words = table.concat(Query.textWords(d.spec.text), " ")
@@ -114,13 +123,19 @@ function Shell.show(plugin, app, opts)
             local total = d.total and (Common.formatInt(d.total) .. (d.total_exact and "" or "+")) or "?"
             left_note = string.format(_("%d of %s"), #d.reports, total)
         end
+        local right_note = d.chip ~= "all" and _("local filter") or nil
+        if d.loaded and not d.error then
+            if d.cached then right_note = _("offline copy")
+            elseif d.warnings and #d.warnings > 0 then right_note = string.format(_("%d source(s) unavailable"), #d.warnings)
+            elseif d.source ~= "all" and d.source ~= "hackerone" and #Query.textWords(d.spec.text) > 0 then right_note = _("keywords: loaded items only") end
+        end
         return Discover.build{
             ctx = ctx(), title = query_words ~= "" and (_("Search: ") .. query_words) or _("Discover"),
             filters_label = _("Filters") .. " ›", search_label = _("Search"), chips = chips, rows = rows,
             page = d.page, pages = pages, more = d.cursor ~= nil and d.page == pages and #d.reports < Config.HACKERONE.MAX_LOADED,
             density = prefs().density, show_date = prefs().show_date, empty = empty, retry = retry,
             labels = { reading = _("Reading") }, left_note = left_note,
-            right_note = d.chip ~= "all" and _("local filter") or nil,
+            right_note = right_note, source_label = multiSource() and (sourceShort(d.source) .. " ›") or nil,
         }
     end
 
@@ -223,7 +238,7 @@ function Shell.show(plugin, app, opts)
                     { label = _("Automatically mark as read"), value = onOff(p.auto_mark_read), action = "pref", arg = "auto_mark_read" },
                     { label = _("Offline storage"), value = formatSize(offlineBytes()), action = "offline" } } },
                 { title = _("CONNECTIVITY"), rows = {
-                    { label = _("Report providers"), value = "HackerOne", action = "providers" },
+                    { label = _("Report providers"), value = app.sources and (#app.sources:enabledList() .. "/" .. #Config.SOURCES) or "HackerOne", action = "providers" },
                     { label = _("Check updates on startup"), value = onOff(ok and startup), action = "startup_check" } } },
                 { title = _("ABOUT"), rows = { { label = "PwnReader v" .. Config.VERSION, action = "about" } } },
             },
@@ -257,13 +272,31 @@ function Shell.show(plugin, app, opts)
             d.error, d.loaded = nil, true
             d.reports, d.cursor = page.reports, page.next_cursor
             d.total, d.total_exact = page.total, page.total_exact
+            d.warnings, d.cached = page.warnings, page.from_cache
             d.page = 1
         end
     end
 
+    -- One page for the selected source. HackerOne keeps its own server-side search and cursor; GitHub advisories
+    -- have a cursor; feeds and "all sources" are one merged first page. Other sources never see HackerOne-only filters.
+    local function fetchPage(d, cursor)
+        local sources = app.sources
+        if not sources then return app.service:search(d.spec, cursor) end
+        local enabled = sources:enabledList()
+        local src = d.source
+        if src ~= "all" and not sources:isEnabled(src) then src, d.source = "all", "all" end
+        if src == "all" and #enabled == 1 then src = enabled[1].id end
+        if src == "hackerone" then return app.service:search(d.spec, cursor) end
+        if src == "all" then
+            if cursor then return nil, require("pwnreader/core/errors").new("invalid_input", "no further pages") end
+            return sources:fetchAll(d.spec)
+        end
+        return sources:fetch(src, d.spec, cursor)
+    end
+
     loadFirst = function()
         Common.whenOnline(function()
-            Common.busy(_("Loading reports…"), function() return app.service:search(st.disc.spec, nil) end,
+            Common.busy(_("Loading reports…"), function() return fetchPage(st.disc, nil) end,
                 function(page, err)
                     applyPage(page, err)
                     render()
@@ -274,7 +307,7 @@ function Shell.show(plugin, app, opts)
     local function loadMore(then_next)
         local d = st.disc
         Common.whenOnline(function()
-            Common.busy(_("Loading more reports…"), function() return app.service:search(d.spec, d.cursor) end,
+            Common.busy(_("Loading more reports…"), function() return fetchPage(d, d.cursor) end,
                 function(page, err)
                     if not page then return Common.showError(err) end
                     local seen = {}
@@ -309,8 +342,40 @@ function Shell.show(plugin, app, opts)
         })
     end
 
-    local actions = {
-        tab = function(name) st.tab = name; render() end,
+    local actions
+    actions = {
+        tab = function(name)
+            st.tab = name
+            if name == "discover" and st.disc.stale then
+                local d = st.disc
+                d.stale, d.loaded, d.reports, d.cursor, d.error, d.chip, d.warnings, d.cached = false, false, {}, nil, nil, "all", nil, nil
+                render()
+                return loadFirst()
+            end
+            render()
+        end,
+        source = function()
+            local sources = app.sources
+            if not sources then return end
+            local dialog
+            local rows = {}
+            local function pick(id)
+                return function()
+                    UIManager:close(dialog)
+                    local d = st.disc
+                    d.source, d.loaded, d.reports, d.cursor, d.error, d.chip, d.warnings, d.cached = id, false, {}, nil, nil, "all", nil, nil
+                    render()
+                    loadFirst()
+                end
+            end
+            rows[#rows + 1] = { { text = (st.disc.source == "all" and "● " or "○ ") .. _("All sources"), callback = pick("all") } }
+            for _i, c in ipairs(sources:enabledList()) do
+                rows[#rows + 1] = { { text = (st.disc.source == c.id and "● " or "○ ") .. c.name, callback = pick(c.id) } }
+            end
+            rows[#rows + 1] = { { text = _("Cancel"), callback = function() UIManager:close(dialog) end } }
+            dialog = require("ui/widget/buttondialog"):new{ title = _("Show reports from"), title_align = "center", buttons = rows }
+            UIManager:show(dialog)
+        end,
         close = close,
         filters = function()
             require("pwnreader/ui/filters").show(plugin, { spec = st.disc.spec, app = app, on_apply = function(spec)
@@ -362,8 +427,27 @@ function Shell.show(plugin, app, opts)
         setting = function(key) setUpdaterSetting(key); render() end,
         startup_check = function() setUpdaterSetting("check_on_startup"); render() end,
         providers = function()
-            UIManager:show(InfoMessage:new{ text = _("Report providers") .. "\n\nHackerOne (public disclosures) — " .. _("enabled") .. "\n\n"
-                .. _("More sources are planned for a later version.") })
+            local sources = app.sources
+            if not sources then
+                return UIManager:show(InfoMessage:new{ text = _("Report providers") .. "\n\nHackerOne (public disclosures)" })
+            end
+            local dialog
+            local function reopen() actions.providers() end
+            local rows = {}
+            for _i, s in ipairs(sources:list()) do
+                rows[#rows + 1] = { { text = (s.enabled and "[x] " or "[ ] ") .. s.name, callback = function()
+                    UIManager:close(dialog)
+                    local ok, err = sources:setEnabled(s.id, not s.enabled)
+                    if not ok then Common.showError(err) else st.disc.stale = true end
+                    render()
+                    reopen()
+                end } }
+            end
+            rows[#rows + 1] = { { text = _("Close"), callback = function() UIManager:close(dialog) end } }
+            dialog = require("ui/widget/buttondialog"):new{
+                title = _("Report providers") .. "\n" .. _("Tap to turn a source on or off. Articles from research blogs may be excerpts only; Bugcrowd has no public API and is not available."),
+                title_align = "center", buttons = rows }
+            UIManager:show(dialog)
         end,
         about = function()
             UIManager:show(InfoMessage:new{ text = string.format("%s %s\n%s\n\n%s", Config.NAME, Config.VERSION, Config.SLOGAN,

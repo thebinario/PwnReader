@@ -113,6 +113,17 @@ Check for updates > Download > Install > restart. Then, in PwnReader > **Open Pw
    offline storage opens the Offline Library, providers, startup check, About.
 7. Bottom navigation switches tabs; "Close" exits; Back key (if the device has one) exits; the old menu entries still work.
 8. E-Ink: no ghosting problems on tab switch; text legible; touch targets comfortable. Note device model/firmware/KOReader version.
+
+### Multi-provider checklist (branch `feature/multi-provider`)
+1. Settings > Report providers lists HackerOne, GitHub Security Advisories, Google Project Zero, PortSwigger Research
+   (no Bugcrowd); toggles persist after restarting KOReader; HackerOne cannot be the only one turned off.
+2. With two or more sources on, Discover shows the source button; "All sources" merges, a single source loads only it.
+3. PortSwigger items say "excerpt" in the list and "EXCERPT ONLY" in the details; Download makes an offline copy.
+4. Turn Wi-Fi off: sources with a cached first page show "offline copy"; others show an error, never an empty list.
+5. Keyword search on a non-HackerOne source says it only covers the loaded items.
+Automated: `tests/integration/shell_spec.lua` (source UI), `tests/unit/sources_spec.lua`, `tests/unit/feed_spec.lua`,
+`tests/unit/html_markdown_spec.lua`. Emulator: screenshots in `docs/screenshots/multi-provider/`.
+
 Automated coverage: `tests/unit/layout_spec.lua` (mockup fidelity), `tests/integration/shell_spec.lua`,
 `tests/unit/preferences_spec.lua`; `scripts/render_preview.py` makes SVGs of the layout (not device screenshots).
 Not covered by any test: real drawing in KOReader (fonts, glyph coverage of "✓", refresh behaviour).

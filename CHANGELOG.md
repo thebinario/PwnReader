@@ -5,6 +5,26 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (multi-provider, branch `feature/multi-provider`; not released)
+- Report sources beyond HackerOne, all OFF by default: GitHub Security Advisories (reviewed advisories via the public
+  REST API), Google Project Zero and PortSwigger Research (public Atom/RSS feeds). Settings > Report providers toggles
+  each source (persisted in `sources.json`); at least one source always stays on.
+- Discover source filter ("All sources" / one source) appears once more than one source is on. "All sources" merges
+  the first page of each enabled source, newest first, removes duplicates (same CVE or URL) and keeps going when one
+  source fails ("N source(s) unavailable"); a source that is offline can still be browsed from its last good page
+  ("offline copy").
+- Honest content labels: feed items that only publish a summary are marked "excerpt" in the list and "EXCERPT ONLY" in
+  the details (never presented as the full article). Items without severity or bounty simply omit them; research
+  posts show "RESEARCH".
+- Keyword search on non-HackerOne sources only filters the items already loaded (stated in the interface); HackerOne
+  keeps its server-side search.
+- Bugcrowd is not implemented: it has no public API or feed that can be used without bypassing access controls.
+
+### Validation
+- Implemented; 274 automated Lua tests pass (including the source UI with real-format fixtures); exercised in the KOReader
+  emulator (Linux, 600x800) against the real GitHub, Project Zero and PortSwigger endpoints, screenshots in
+  `docs/screenshots/multi-provider/`. NOT tested on a physical Kindle.
+
 ## [0.3.1] - 2026-12-06 (Minimalist Security Library interface)
 
 Official release of the interface introduced in the 0.3.1 pre-releases. Code identical to 0.3.1-rc.3 apart from the version.

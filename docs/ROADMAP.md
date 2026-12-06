@@ -59,8 +59,11 @@ owner-authorised pre-release such as `v0.3.1-rc.1`.
 - `v0.3.1`: official release (same code as rc.3); tag only with the owner's explicit go-ahead.
 
 ## v0.4.0 Multi-provider
-Provider interface already exists (`providers/provider.lua`). Candidates: GitHub Security Advisories,
-Project Zero, PortSwigger Research, RSS feeds, Bugcrowd (access terms must be checked first).
+Branch `feature/multi-provider` (not released, not tested on a Kindle). Implemented and tested in the emulator:
+GitHub Security Advisories, Google Project Zero, PortSwigger Research (excerpts only), Settings > Report providers,
+Discover source filter, per-source failure isolation and offline copies. Not implemented: Bugcrowd (no public API or
+feed usable without bypassing access controls), user-defined custom RSS feeds (needs a URL-entry flow plus a host
+policy decision; the allowlist is deliberately fixed today).
 
 ## v0.5.0 Study Mode
 Collections, notes, review marks, flashcards, exports.

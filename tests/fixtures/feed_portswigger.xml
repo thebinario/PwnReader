@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <lastBuildDate>Fri, 04 Dec 2026 12:40:12 GMT</lastBuildDate>
+    <title><![CDATA[PortSwigger Research]]></title>
+    <description><![CDATA[]]></description>
+    <link>https://portswigger.net/research</link>
+    <image>
+      <url>https://portswigger.net/research/rss/icon</url>
+      <title><![CDATA[PortSwigger Research]]></title>
+      <link>https://portswigger.net/research</link>
+    </image>
+    <language><![CDATA[en-gb]]></language>
+    <atom:link href="https://portswigger.net/research/rss" rel="self" type="application/rss+xml" />
+    <item>
+      <guid isPermaLink="false">hypertext-mischief-language</guid>
+      <pubDate>Wed, 02 Dec 2026 14:30:00 GMT</pubDate>
+      <title><![CDATA[HyperText Mischief Language]]></title>
+      <description><![CDATA[Hacking HTML sanitizers In this post, I'll show you how I attacked fifteen popular HTML sanitizers. We'll start by clobbering native DOM functions, then overflow HTML entities until a sanitizer falls ]]></description>
+      <link>https://portswigger.net/research/hypertext-mischief-language</link>
+      <media:thumbnail url="https://portswigger.net/cms/images/97/cf/ea82-twittercard-html-sanitizer-twitter.png" />
+    </item><item>
+      <guid isPermaLink="false">the-bug-bounty-website-that-tried-to-hack-me</guid>
+      <pubDate>Mon, 30 Nov 2026 15:41:06 GMT</pubDate>
+      <title><![CDATA[The bug bounty website that tried to hack me]]></title>
+      <description><![CDATA[They say there's a first time for everything - I've been hacking websites under bug bounty programs since 2008 and I believe today is the first time one tried to hack me back! While reviewing discover]]></description>
+      <link>https://portswigger.net/research/the-bug-bounty-website-that-tried-to-hack-me</link>
+      <media:thumbnail url="https://portswigger.net/cms/images/a6/df/3bac-twittercard-trap-article-dark.png" />
+    </item><item>
+      <guid isPermaLink="false">achieving-the-impossible-xss-in-innerhtml-without-equals</guid>
+      <pubDate>Wed, 18 Nov 2026 14:39:45 GMT</pubDate>
+      <title><![CDATA[Achieving the impossible: XSS in innerHTML without equals]]></title>
+      <description><![CDATA[Introduction I'm delighted to introduce Masato Kinugawa as a guest web security researcher on the PortSwigger research channel. Masato is a well known web security expert who has found countless high ]]></description>
+      <link>https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals</link>
+      <media:thumbnail url="https://portswigger.net/cms/images/34/15/5aee-twittercard-impossible-lab-twitter.png" />
+    </item><item>
+      <guid isPermaLink="false">blind-trust-stealing-credentials-through-csp</guid>
+      <pubDate>Wed, 11 Nov 2026 14:26:01 GMT</pubDate>
+      <title><![CDATA[Blind trust: stealing credentials through CSP]]></title>
+      <description><![CDATA[Content Security Policy is supposed to be the safety net that stops an HTML injection from turning into XSS. Usually it works. But sometimes it doesn't, because the policy allows-lists a domain that h]]></description>
+      <link>https://portswigger.net/research/blind-trust-stealing-credentials-through-csp</link>
+      <media:thumbnail url="https://portswigger.net/cms/images/33/a6/a35b-twittercard-bypassing-csp-twitter.png" />
+    </item></channel></rss>

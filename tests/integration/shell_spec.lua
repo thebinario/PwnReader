@@ -53,6 +53,7 @@ local function newApp(opts)
     local library = Library.new(storage)
     local calls = {}
     local app = { storage = storage, library = library, personal = Personal.new(storage), prefs = Prefs.new(storage), calls = calls }
+    if opts.sources then app.sources = opts.sources(storage) end
     app.service = {
         search = function(_, spec, cursor)
             calls[#calls + 1] = { spec = spec, cursor = cursor }
@@ -362,5 +363,157 @@ describe("Canvas", function()
         local c = Canvas:new{ model = b:model() }
         c:paintTo(bb, 0, 0)
         eq(#ops, 6)
+    end)
+end)
+
+describe("Shell: report providers and the source filter", function()
+    local Sources = require("pwnreader/services/source_service")
+    local Ghsa = require("pwnreader/providers/ghsa")
+    local FeedProvider = require("pwnreader/providers/feed")
+    local Http = require("pwnreader/core/http")
+
+    -- Real SourceService + real providers over a fake transport serving the sanitised real-format fixtures.
+    local function sourcesFor(state)
+        return function(storage)
+            local http = Http.new({ sleep = function() end, max_retries = 0, exact_hosts = true, allowed_hosts = Config.SOURCE_HOSTS,
+                transport = function(req)
+                    state.urls[#state.urls + 1] = req.url
+                    if req.url:find("api.github.com", 1, true) then
+                        if state.ghsa_down then return nil, { kind = "network", message = "down", is_pwnreader_error = true } end
+                        return { status = 200, headers = {}, body = env.fixture("ghsa_advisories.json") }
+                    elseif req.url:find("portswigger.net", 1, true) then
+                        return { status = 200, headers = {}, body = env.fixture("feed_portswigger.xml") }
+                    elseif req.url:find("projectzero.google", 1, true) then
+                        return { status = 200, headers = {}, body = env.fixture("feed_projectzero.xml") }
+                    end
+                    return { status = 404, headers = {}, body = "" }
+                end })
+            local providers = { ghsa = Ghsa.new(http) }
+            for _, c in ipairs(Config.SOURCES) do
+                if c.url then providers[c.id] = FeedProvider.new(http, { id = c.id, name = c.name, url = c.url, max_bytes = c.max_bytes }) end
+            end
+            local app_service
+            return Sources.new{ catalog = Config.SOURCES, providers = providers, storage = storage,
+                hackerone = { search = function(_, spec, cursor) return app_service(spec, cursor) end } }, function(f) app_service = f end
+        end
+    end
+
+    local function appWith(state)
+        local app
+        local make = sourcesFor(state)
+        app = newApp({ sources = function(storage)
+            local s, set = make(storage)
+            set(function(spec, cursor)
+                local page, err = app.service:search(spec, cursor)
+                if page then for _, r in ipairs(page.reports) do r.url = "https://hackerone.com/reports/" .. r.id end end
+                return page, err
+            end)
+            return s
+        end })
+        return app
+    end
+
+    it("Settings lists the sources, toggles them, persists, and keeps at least HackerOne", function()
+        setup()
+        fakeUpdater({})
+        local state = { urls = {} }
+        local app = appWith(state)
+        local st = require("pwnreader/ui/shell").show(plugin, app, { tab = "settings" })
+        contains(texts(st.canvas.model), "1/4")
+        tap(st.canvas, "providers")
+        local d = stubs.last("buttondialog")
+        local labels = {}
+        for _, row in ipairs(d.buttons) do labels[#labels + 1] = row[1].text end
+        local all = table.concat(labels, "|")
+        contains(all, "[x] HackerOne"); contains(all, "[ ] GitHub Security Advisories")
+        contains(all, "[ ] Google Project Zero"); contains(all, "[ ] PortSwigger Research")
+        eq(all:find("Bugcrowd", 1, true), nil)
+        d.buttons[2][1].callback()  -- enable GHSA
+        truthy(app.sources:isEnabled("ghsa"))
+        local again = Sources.new{ catalog = Config.SOURCES, providers = {}, storage = app.storage, hackerone = {} }
+        truthy(again:isEnabled("ghsa"), "persisted")
+        contains(texts(st.canvas.model), "2/4")
+        local d2 = stubs.last("buttondialog")
+        d2.buttons[1][1].callback()  -- try to disable HackerOne while GHSA is on: allowed
+        local only = app.sources:enabledList()
+        eq(#only, 1); eq(only[1].id, "ghsa")
+        local d3 = stubs.last("buttondialog")
+        d3.buttons[2][1].callback()  -- the last enabled source cannot be turned off
+        eq(#app.sources:enabledList(), 1)
+    end)
+
+    it("Discover has no source button while only HackerOne is on, and shows it with several sources", function()
+        setup()
+        fakeUpdater({})
+        local state = { urls = {} }
+        local app = appWith(state)
+        local st = require("pwnreader/ui/shell").show(plugin, app, {})
+        local function hasZone(name) for _, z in ipairs(st.canvas.model.zones) do if z.action == name then return true end end end
+        falsy(hasZone("source"))
+        assert(app.sources:setEnabled("ghsa", true)); assert(app.sources:setEnabled("portswigger", true))
+        tap(st.canvas, "tab", "settings"); tap(st.canvas, "tab", "discover")
+        truthy(hasZone("source"))
+        contains(texts(st.canvas.model), "All sources")
+    end)
+
+    it("the source picker loads only that source; All sources merges and shows excerpt markers", function()
+        setup()
+        fakeUpdater({})
+        local state = { urls = {} }
+        local app = appWith(state)
+        assert(app.sources:setEnabled("ghsa", true)); assert(app.sources:setEnabled("portswigger", true))
+        local st = require("pwnreader/ui/shell").show(plugin, app, {})
+        -- default source "all": HackerOne + GHSA + PortSwigger
+        truthy(st.disc.reports[1] and #st.disc.reports >= 8, "HackerOne (8) + advisories + excerpts are merged")
+        local sawH1 = false
+        for _, r in ipairs(st.disc.reports) do if r.provider == "hackerone" then sawH1 = true end end
+        truthy(sawH1)
+        local by = {}
+        for _, r in ipairs(st.disc.reports) do by[r.provider] = (by[r.provider] or 0) + 1 end
+        eq(by.hackerone, 8); truthy(by.ghsa and by.ghsa >= 1); truthy(by.portswigger and by.portswigger >= 1); eq(by.projectzero, nil)
+        local joined = table.concat(state.urls, " ")
+        contains(joined, "api.github.com"); contains(joined, "portswigger.net"); eq(joined:find("projectzero", 1, true), nil, "disabled source never contacted")
+        -- picking PortSwigger only
+        state.urls = {}
+        tap(st.canvas, "source")
+        local d = stubs.last("buttondialog")
+        local pick
+        for _, row in ipairs(d.buttons) do if row[1].text:find("PortSwigger", 1, true) then pick = row[1] end end
+        pick.callback()
+        eq(#state.urls, 1); contains(state.urls[1], "portswigger.net")
+        local t2 = texts(st.canvas.model)
+        contains(t2, "excerpt"); contains(t2, "RESEARCH"); eq(t2:find("UNRATED", 1, true), nil); eq(t2:find("Report 1", 1, true), nil)
+        eq(#st.canvas.model.zones > 0, true)
+    end)
+
+    it("a failing source does not hide the others, and says so", function()
+        setup()
+        fakeUpdater({})
+        local state = { urls = {}, ghsa_down = true }
+        local app = appWith(state)
+        assert(app.sources:setEnabled("ghsa", true))
+        local st = require("pwnreader/ui/shell").show(plugin, app, {})
+        local t = texts(st.canvas.model)
+        local sawH1 = false
+        for _, r in ipairs(st.disc.reports) do if r.provider == "hackerone" then sawH1 = true end end
+        truthy(sawH1, "HackerOne rows still there")
+        contains(t, "1 source(s) unavailable")
+    end)
+
+    it("keyword search on a non-HackerOne source filters only what was loaded and says so", function()
+        setup()
+        fakeUpdater({})
+        local state = { urls = {} }
+        local app = appWith(state)
+        assert(app.sources:setEnabled("ghsa", true))
+        local st = require("pwnreader/ui/shell").show(plugin, app, {})
+        tap(st.canvas, "source")
+        local d = stubs.last("buttondialog")
+        for _, row in ipairs(d.buttons) do if row[1].text:find("GitHub", 1, true) then row[1].callback() end end
+        local Query = require("pwnreader/domain/query")
+        local spec = Query.new(); spec.text = "zzzz-no-such-advisory-word"
+        local page = assert(app.sources:fetch("ghsa", spec, nil))
+        eq(#page.reports, 0); truthy(page.local_filtered)
+        contains(texts(st.canvas.model), "Advisor")
     end)
 end)

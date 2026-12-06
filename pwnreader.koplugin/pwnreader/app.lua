@@ -38,12 +38,35 @@ function App.get()
         allowed_hosts = Config.ALLOWED_HOSTS,
     })
     local library = Library.new(storage)
+    local service = ReportService.new(HackerOne.new(http), library, storage)
+
+    -- Other report sources: their own HTTP policy (exact hosts only), contacted only when enabled.
+    local source_http = Http.new({
+        transport = Transport.new({ user_agent = Config.USER_AGENT }),
+        sleep = function(s) require("socket").sleep(s) end,
+        max_retries = Config.HTTP.MAX_RETRIES, base_delay = Config.HTTP.BASE_DELAY,
+        max_delay = Config.HTTP.MAX_DELAY, max_redirects = Config.HTTP.MAX_REDIRECTS,
+        block_timeout = Config.HTTP.BLOCK_TIMEOUT, total_timeout = Config.HTTP.TOTAL_TIMEOUT,
+        allowed_hosts = Config.SOURCE_HOSTS, exact_hosts = true,
+    })
+    local providers = { ghsa = require("pwnreader/providers/ghsa").new(source_http) }
+    local FeedProvider = require("pwnreader/providers/feed")
+    for _, c in ipairs(Config.SOURCES) do
+        if c.url then
+            providers[c.id] = FeedProvider.new(source_http, { id = c.id, name = c.name, url = c.url, max_bytes = c.max_bytes })
+        end
+    end
+    local sources = require("pwnreader/services/source_service").new{
+        catalog = Config.SOURCES, providers = providers, storage = storage, hackerone = service,
+    }
+    service:setSources(sources)
     instance = {
+        sources = sources,
         storage = storage,
         library = library,
         personal = require("pwnreader/services/personal_service").new(storage),
         prefs = require("pwnreader/services/preferences_service").new(storage),
-        service = ReportService.new(HackerOne.new(http), library, storage),
+        service = service,
     }
     return instance
 end
