@@ -10,8 +10,8 @@ Legend: **implemented** = code exists; **auto-tested** = automated suite green; 
 | Branch | Base | Content | Implemented | Auto-tested | CI | Kindle | PR |
 |---|---|---|---|---|---|---|---|
 | `main` | - | v0.1.0 .. v0.3.1 (explorer, library, native updater, new interface) | yes | yes | green | approved | - |
-| `feature/smart-code-reader` | `main` | Smart Code Reader (`docs/SMART_CODE_READER.md`) | yes | yes (262 Lua, 39 tooling) | see below | pending | draft |
-| `feature/multi-provider` | `main` | v0.4.0 groundwork: RSS/Atom parser, HTML->Markdown, GHSA + feed providers, source service, report-id scheme. **Not wired into the UI; provider/source tests missing.** | partial | partial (parser/converter only) | see below | pending | not opened |
+| `feature/smart-code-reader` | `main` | Smart Code Reader (`docs/SMART_CODE_READER.md`) | yes | yes (262 Lua, 39 tooling) | green | pending | draft #1 |
+| `feature/multi-provider` | `main` | v0.4.0 groundwork: RSS/Atom parser, HTML->Markdown, GHSA + feed providers, source service, report-id scheme. **Not wired into the UI (no Settings entry, no source filter in Discover).** | partial | yes for what exists (269 Lua: parsers, providers, source service) | green | pending | draft #2 |
 
 ## Planned, not started (no empty branches are created)
 `feature/study-mode` (v0.5.0) -> `feature/reading-analytics` (v0.6.0) -> `feature/advanced-library` (v0.7.0) ->
