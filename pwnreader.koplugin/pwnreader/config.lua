@@ -2,8 +2,8 @@
 return {
     NAME = "PwnReader",
     SLOGAN = "Read. Learn. Pwn.",
-    VERSION = "0.1.0",
-    USER_AGENT = "PwnReader/0.1.0 (KOReader plugin)",
+    VERSION = "0.2.0",
+    USER_AGENT = "PwnReader/0.2.0 (KOReader plugin)",
 
     -- Only these hosts (and their subdomains) may be contacted.
     ALLOWED_HOSTS = { "hackerone.com" },
@@ -12,8 +12,12 @@ return {
         GRAPHQL_URL = "https://hackerone.com/graphql",
         REPORT_URL = "https://hackerone.com/reports/%s.json",
         PAGE_SIZE = 25,
-        -- HackerOne's search index refuses to page beyond 10000 results.
+        -- `total_count` saturates at this value (the real count is then unknown).
         MAX_RESULTS = 10000,
+        -- Anonymous search serves only the first 50 results of any query (hasNextPage turns false
+        -- there; verified 2026-12-06). Used for the on-screen explanation, not to override the server.
+        PUBLIC_WINDOW = 50,
+        MAX_LOADED = 500,
     },
 
     HTTP = {
