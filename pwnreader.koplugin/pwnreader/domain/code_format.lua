@@ -58,9 +58,7 @@ function F.prettyJson(text, indent)
             put(","); nl()
         elseif c == ":" then
             put(": ")
-        elseif c:match("%s") then
-            -- dropped outside strings
-        else
+        elseif not c:match("%s") then -- whitespace outside strings is dropped
             put(c)
         end
         i = i + 1
