@@ -17,6 +17,7 @@ return {
     "unit.layout_spec",
     "unit.html_markdown_spec",
     "unit.feed_spec",
+    "unit.sources_spec",
     "unit.preferences_spec",
     "integration.updater_spec",
     "integration.personal_ui_spec",
