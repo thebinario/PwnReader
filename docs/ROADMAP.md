@@ -35,7 +35,7 @@ Installed, tested and approved by the project owner on a physical Kindle (detail
 Nothing is filtered locally, so no partial local result can masquerade as the whole base.
 Limits: public search serves the first 50 results per query; `total_count` saturates at 10,000.
 
-## v0.3.0 Personal Library + Native Updater: approved on a physical Kindle (manual install); the OTA path is validated by the v0.3.1-rc.1 test
+## v0.3.0 Personal Library + Native Updater: approved on a physical Kindle (manual install); OTA update v0.3.0 -> v0.3.1-rc.1 approved on the Kindle; UI rollback still to be reported
 Status vocabulary: *implemented* / *tested (automated; no KOReader emulator available)* / *approved on a physical Kindle*.
 | Item | Implemented | Automated tests | Kindle |
 |---|---|---|---|

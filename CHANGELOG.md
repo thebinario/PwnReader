@@ -5,6 +5,17 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1-rc.1] - 2026-12-06 (pre-release for the on-device update test)
+
+### Changed
+- No functional changes. Published only to exercise Software Update on a Kindle (v0.3.0 -> v0.3.1-rc.1).
+
+### Validation
+- The owner downloaded and installed it on a physical Kindle through Settings > Software Update, without USB, and
+  reported that everything worked as before. This validates check, download, verification, install and restart.
+  Restore previous version was not reported as tested. No device model, firmware or KOReader version was recorded.
+  (The tag's own CHANGELOG predates this result and still says "not validated"; published releases are not edited.)
+
 ## [0.3.0] - 2026-12-06 (Personal Library + Native Updater)
 
 ### Added

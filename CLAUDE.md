@@ -56,7 +56,8 @@ re-verify any KOReader API used against the source, update docs/CHANGELOG.
 ## State (2026-12-06)
 v0.1.0 and v0.2.0: approved by the owner on a physical Kindle (tags `v0.1.0`, `v0.2.0`, published releases).
 v0.3.0 (Personal Library + Native Updater): approved by the owner on a physical Kindle (manual install); tag `v0.3.0`.
-The first real OTA test uses the owner-authorised pre-release `v0.3.1-rc.1` (v0.3.0 -> v0.3.1-rc.1 on the device).
+OTA update v0.3.0 -> pre-release `v0.3.1-rc.1` was done on the Kindle and approved by the owner (USB not needed);
+"Restore previous version" has not been reported as tested.
 
 ## Next steps
 1. Owner installs `PwnReader-v0.3.0.zip` manually and runs the v0.3.0 checklist + OTA procedure in `docs/TESTING.md`.

@@ -58,6 +58,9 @@ Everything touching real KOReader: plugin loading, menu placement, widgets, `ssl
 4. Existing downloads from v0.2.0 are still listed after installing 0.3.0 (same data directory).
 5. Software Update > Check for updates with Wi-Fi off: Wi-Fi prompt/offline error is readable, nothing crashes.
 6. With Wi-Fi on and no newer release: status "Up to date".
+## OTA test result (2026-12-06)
+Owner: update v0.3.0 -> v0.3.1-rc.1 downloaded and installed on the Kindle without USB, everything worked as before.
+Not reported: step e (Restore previous version), device model/firmware/KOReader version.
 ## OTA test procedure (needs the owner to authorise a pre-release, e.g. `v0.3.1-rc.1`; never published automatically)
 a. Install 0.3.0 manually; favorite a report, download one, mark one as read (personal data to preserve).
 b. Owner publishes `v0.3.1-rc.1` (annotated tag; CI builds the release). Enable *Include pre-releases*.
