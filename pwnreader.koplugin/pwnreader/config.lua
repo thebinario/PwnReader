@@ -1,9 +1,13 @@
 -- Static configuration and constants. Nothing here touches the filesystem or network.
+
+-- Single source of truth for the plugin version (scripts/bump-version.sh updates it and _meta.lua).
+local VERSION = "0.1.0"
+
 return {
     NAME = "PwnReader",
     SLOGAN = "Read. Learn. Pwn.",
-    VERSION = "0.1.0",
-    USER_AGENT = "PwnReader/0.1.0 (KOReader plugin)",
+    VERSION = VERSION,
+    USER_AGENT = "PwnReader/" .. VERSION .. " (KOReader plugin)",
 
     -- Only these hosts (and their subdomains) may be contacted.
     ALLOWED_HOSTS = { "hackerone.com" },

@@ -13,3 +13,4 @@ credentials*
 # editor
 .vscode/
 .idea/
+__pycache__/

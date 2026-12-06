@@ -1,0 +1,205 @@
+name: Release
+
+# Publishes a GitHub Release when an annotated SemVer tag (v*) is pushed. Never run for a version
+# that has not been approved on a physical Kindle: see docs/RELEASING.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  GH_TELEMETRY: "false"
+
+jobs:
+  validate:
+    name: Validate tag and metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          show-progress: false
+
+      - name: Validate tag, commit, version, changelog and existing releases
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+
+          python3 scripts/release_tools.py semver "$TAG" | tee -a "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          prerelease="$(python3 scripts/release_tools.py semver "$TAG" | sed -n 's/^prerelease=//p')"
+
+          # The tag must be a real annotated tag object, pointing at the commit that triggered this run.
+          git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          [ "$(git cat-file -t "refs/tags/$TAG")" = "tag" ] || fail "$TAG is not an annotated tag (use git tag -a)"
+          [ "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$SHA" ] || fail "tag does not point at the triggering commit"
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || fail "checked-out code is not the tagged commit"
+
+          # Plugin metadata == tag, CHANGELOG entry exists (stable releases also need a Validation record).
+          python3 scripts/release_tools.py check-version --tag "$TAG" --release
+
+          # Stable releases come from main only (prereleases may come from release/* branches).
+          if [ "$prerelease" = "false" ]; then
+            git merge-base --is-ancestor "$SHA" origin/main || fail "stable tag commit is not contained in main"
+          fi
+
+          # Never publish over an existing release.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            fail "a release for $TAG already exists; published releases are never modified (publish a new PATCH version instead)"
+          fi
+          echo "Tag $TAG validated (commit $SHA)."
+
+  quality:
+    name: Quality gate
+    needs: validate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build and verify artifacts
+    needs: [validate, quality]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          show-progress: false
+
+      - name: Build ZIP, checksum and release notes
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" scripts/build-release.sh "$VERSION" --out dist
+          python3 scripts/release_tools.py validate-artifact "dist/PwnReader-v$VERSION.zip" "$VERSION"
+          (cd dist && sha256sum -c "PwnReader-v$VERSION.zip.sha256")
+          python3 scripts/release_tools.py release-notes "$VERSION" --repo "$REPO" > dist/release-notes.md
+          ls -l dist
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-dist
+          path: |
+            dist/PwnReader-v*.zip
+            dist/PwnReader-v*.zip.sha256
+            dist/release-notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the only job allowed to write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.validate.outputs.tag }}
+      VERSION: ${{ needs.validate.outputs.version }}
+      PRERELEASE: ${{ needs.validate.outputs.prerelease }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dist
+          path: dist
+
+      - name: Re-verify artifacts before publishing
+        run: |
+          set -euo pipefail
+          cd dist
+          test -f "PwnReader-v$VERSION.zip" && test -f "PwnReader-v$VERSION.zip.sha256" && test -f release-notes.md
+          sha256sum -c "PwnReader-v$VERSION.zip.sha256"
+          [ "$(wc -l < "PwnReader-v$VERSION.zip.sha256")" -eq 1 ]
+
+      - name: Refuse to touch an existing or partial release
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::A release or draft for $TAG already exists (possibly from an interrupted run). Review it manually; this workflow never modifies existing releases."
+            exit 1
+          fi
+
+      - name: Create draft release with assets
+        run: |
+          set -euo pipefail
+          flags=(--draft --verify-tag --title "PwnReader $TAG" --notes-file dist/release-notes.md)
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease --latest=false); else flags+=(--latest); fi
+          gh release create "$TAG" "dist/PwnReader-v$VERSION.zip" "dist/PwnReader-v$VERSION.zip.sha256" "${flags[@]}"
+
+      - name: Verify the uploaded assets byte for byte
+        run: |
+          set -euo pipefail
+          mkdir verify && cd verify
+          gh release download "$TAG" --pattern "PwnReader-v$VERSION.zip*"
+          cmp "PwnReader-v$VERSION.zip" "../dist/PwnReader-v$VERSION.zip"
+          cmp "PwnReader-v$VERSION.zip.sha256" "../dist/PwnReader-v$VERSION.zip.sha256"
+          sha256sum -c "PwnReader-v$VERSION.zip.sha256"
+
+      - name: Publish the release
+        run: |
+          set -euo pipefail
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release edit "$TAG" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$TAG" --draft=false --latest
+          fi
+
+      - name: Final verification and summary
+        run: |
+          set -euo pipefail
+          info="$(gh release view "$TAG" --json tagName,isDraft,isPrerelease,url,assets)"
+          echo "$info"
+          [ "$(jq -r .tagName <<< "$info")" = "$TAG" ]
+          [ "$(jq -r .isDraft <<< "$info")" = "false" ]
+          [ "$(jq -r .isPrerelease <<< "$info")" = "$PRERELEASE" ]
+          jq -e --arg z "PwnReader-v$VERSION.zip" 'any(.assets[]; .name == $z)' <<< "$info" > /dev/null
+          jq -e --arg z "PwnReader-v$VERSION.zip.sha256" 'any(.assets[]; .name == $z)' <<< "$info" > /dev/null
+          # Tag object -> commit must equal the commit that was tested.
+          obj="$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)"
+          commit="$(gh api "repos/$GH_REPO/git/tags/$obj" --jq .object.sha)"
+          [ "$commit" = "$SHA" ]
+          url="$(jq -r .url <<< "$info")"
+          {
+            echo "### Published PwnReader $TAG"
+            echo "- Release: $url"
+            echo "- Commit: `$SHA`"
+            echo "- Pre-release: $PRERELEASE"
+            echo "- Download: $url/../download/$TAG/PwnReader-v$VERSION.zip"
+            echo "- SHA-256: `$(cut -d' ' -f1 dist/PwnReader-v$VERSION.zip.sha256)`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Warn about a partial release
+        if: failure()
+        run: |
+          echo "::warning::Publishing failed. A DRAFT release for $TAG may exist. Review it before re-running; nothing is deleted automatically."

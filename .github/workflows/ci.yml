@@ -1,25 +1,85 @@
-name: ci
+name: CI
+
+# Required checks for every branch push, pull request and manual run. Also called by release.yml
+# (workflow_call) so the release gate and CI can never drift apart.
 on:
   push:
+    branches: [main, "feature/**", "fix/**", "release/**"]
   pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  GH_TELEMETRY: "false"
+
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  quality:
+    name: Quality gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - name: Install LuaJIT (same VM family KOReader embeds)
-        run: sudo apt-get update && sudo apt-get install -y luajit
-      - name: Unit + integration tests
-        run: luajit tests/run.lua
-      - name: Static analysis (advisory)
-        continue-on-error: true
-        run: |
-          sudo apt-get install -y luarocks
-          sudo luarocks install luacheck
-          luacheck pwnreader.koplugin tests
-      - name: Package
-        run: python3 scripts/package.py
-      - uses: actions/upload-artifact@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: pwnreader-plugin
-          path: dist/*.zip
+          persist-credentials: false
+          show-progress: false
+
+      - name: Install LuaJIT and luacheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq luajit lua-check
+
+      - name: Lua syntax (all plugin and test files)
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            luajit -bl "$f" > /dev/null || { echo "::error file=$f::Lua syntax error"; fail=1; }
+          done < <(find pwnreader.koplugin tests -name '*.lua' | sort)
+          exit $fail
+
+      - name: Static analysis (luacheck)
+        run: luacheck pwnreader.koplugin tests
+
+      - name: Formatting (StyLua, advisory)
+        # The code base predates StyLua, so this reports drift without blocking.
+        continue-on-error: true
+        uses: JohnnyMorganz/stylua-action@76fd70c03e6340ceaf673366712db9b20560b402 # v5.0.0
+        with:
+          token: ${{ github.token }}
+          version: latest
+          args: --check pwnreader.koplugin
+
+      - name: Unit tests
+        run: luajit tests/run.lua unit.
+
+      - name: Integration tests (fake transport, fixtures, UI stubs)
+        run: luajit tests/run.lua integration.
+
+      - name: Regression (full suite, including every behaviour approved on the Kindle)
+        run: luajit tests/run.lua
+
+      - name: Release tooling tests
+        run: python3 -m unittest discover -s tests/tools -v
+
+      - name: Version consistency and plugin structure
+        run: python3 scripts/release_tools.py check-version
+
+      - name: Security checks (forbidden Lua constructs, workflow hardening)
+        run: python3 scripts/release_tools.py security-check
+
+      - name: Build installable package
+        run: |
+          version="$(python3 scripts/release_tools.py check-version | sed -n 's/^version \(.*\): OK$/\1/p')"
+          scripts/build-release.sh "$version"
+          (cd dist && sha256sum -c ./*.sha256)
+
+      - name: Upload package for manual testing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PwnReader-package
+          path: dist/PwnReader-v*
+          if-no-files-found: error
+          retention-days: 14
