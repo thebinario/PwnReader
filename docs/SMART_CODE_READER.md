@@ -61,8 +61,9 @@ HTML, YAML, terminal sessions (`$ ` prompt) and plain text.
   screen-rotation setting. The monospace face and size are TextViewer's own (size in its menu).
 - **Old downloads:** recovery from the EPUB works for every block the EPUB renders as `<pre>`. It cannot recover the
   exact bytes when the old Markdown renderer treated a block differently (for example blocks inside lists), and the
-  original line breaks inside `<pre>` are those the engine saved; the view says "recovered". Run in automated tests
-  only, not yet in the emulator.
+  original line breaks inside `<pre>` are those the engine saved; the view says "recovered". Verified in the
+  emulator: with the saved originals deleted, the previously downloaded report showed "Code blocks (10)", the viewer
+  said "recovered", and the originals were saved again (screenshot 13).
 - Re-generating an EPUB (download again) after changing the *Smart code formatting* switch replaces the file; KOReader keeps
   highlights and position in the `.sdr` folder by file path, so they normally survive, but this has not been tested.
 
