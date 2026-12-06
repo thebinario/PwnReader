@@ -45,7 +45,11 @@ function Common.severityTag(sev)
     return sev and tags[sev] and ("[" .. tags[sev] .. "] ") or ""
 end
 
+-- Set by the full-screen shell while it is open, so it closes before a book replaces the screen.
+Common.before_book = nil
+
 function Common.openBook(plugin, path, before_open)
+    if Common.before_book then Common.before_book() end
     if before_open then before_open() end
     local ReaderUI = require("apps/reader/readerui")
     if plugin.ui and plugin.ui.document then

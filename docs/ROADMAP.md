@@ -50,6 +50,13 @@ Status vocabulary: *implemented* / *tested (automated; no KOReader emulator avai
 First OTA test (after approving a manual install of 0.3.0): see `docs/TESTING.md` ("OTA test procedure"); it needs an
 owner-authorised pre-release such as `v0.3.1-rc.1`.
 
+## v0.3.1 Minimalist Security Library interface
+- `v0.3.1-rc.1`: OTA proof of concept (documentation-only change), approved on the Kindle.
+- `v0.3.1-rc.2`: Discover / Library / Updates / Settings screens with fixed bottom navigation, new report list,
+  preferences. Implemented and tested automatically (layout checked against the approved mockups); **awaiting the
+  owner's test on the Kindle** (installed through the native updater from rc.1).
+- `v0.3.1`: official release after the owner approves the interface on the Kindle.
+
 ## v0.4.0 Multi-provider
 Provider interface already exists (`providers/provider.lua`). Candidates: GitHub Security Advisories,
 Project Zero, PortSwigger Research, RSS feeds, Bugcrowd (access terms must be checked first).

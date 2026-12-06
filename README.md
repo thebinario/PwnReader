@@ -17,6 +17,9 @@ no backend, server or companion app.
 > **v0.3.0 (Personal Library + Native Updater) was also approved on a Kindle (manual install).** Update from the device: Settings > Software Update ([docs/OTA_UPDATES.md](docs/OTA_UPDATES.md)).
 > The on-device checklist is in [docs/TESTING.md](docs/TESTING.md).
 
+> **Pre-release v0.3.1-rc.2 (new "Minimalist Security Library" interface) is implemented and passes the automated tests,
+> but has not been run on a Kindle yet.** It is a pre-release: the stable release stays v0.3.0 until the owner approves it.
+
 ## What works
 
 - **Latest Reports**: newest public HackerOne disclosures (all publicly disclosed reports), 25 at a time.
@@ -28,6 +31,8 @@ no backend, server or companion app.
 - **Report details**, **Download** as EPUB, **Open** in KOReader's reader, **Remove**; **Downloaded Reports**
   works fully offline.
 
+- **Minimalist Security Library UI** (v0.3.1-rc.2, pre-release): Discover, Library, Updates and Settings tabs with fixed
+  bottom navigation, opened from PwnReader > Open PwnReader. Mockups: [docs/design](docs/design).
 - **Favorites**, **Reading History** (open counts, "mark as read" date), **Settings > Software Update** (v0.3.0).
 
 Not implemented yet: storage quotas, annotation integration, detailed reading statistics. See [docs/ROADMAP.md](docs/ROADMAP.md).

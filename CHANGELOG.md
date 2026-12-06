@@ -5,6 +5,39 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1-rc.2] - 2026-12-06 (pre-release: Minimalist Security Library interface)
+
+### Added
+- **Minimalist Security Library interface**, a full-screen native KOReader widget with fixed bottom navigation
+  (Discover, Library, Updates, Settings), opened from the PwnReader menu ("Open PwnReader"). Layout follows the
+  approved 600 x 800 mockups (kept in `docs/design/`); a test compares every text, rule, box and bar of the four
+  screens against those mockups.
+- **Discover:** the real HackerOne feed/search as a paged list (5 rows per page, 7 in compact density) with severity,
+  bounty, program, and read status (unread / reading / read + date); status chips (All, Unread, Reading, Read) filter
+  the reports already loaded (marked "local filter"); swipe left/right or tap the pager; "Filters" opens the existing
+  server-side filter editor (keywords, severity, CWE/category, program, bounty, sort, year).
+- **Library:** read / favorites / offline counts, the report in progress with its reading progress (from KOReader's own
+  saved position), and shortcuts to Favorites, Offline Library and Reading History.
+- **Updates:** the native updater in the new look (check, download, install, release notes, restore previous version,
+  include pre-releases, keep previous version backup). The updater logic is unchanged.
+- **Settings:** list density (comfortable / compact), show reading date, show reading progress, automatically mark as
+  read (at the end of a downloaded report), offline storage, report providers, check updates on startup. Preferences
+  live in `preferences.json` in the data directory (not in the plugin folder).
+- Dev tools: `scripts/render_preview.py` (SVG of the plugin's own layout, not a device screenshot).
+
+### Changed
+- The PwnReader menu keeps every previous entry; "Open PwnReader" is added at the top.
+- The updater UI actions are shared between the old dialog and the new Updates tab (no behaviour change).
+
+### Fixed
+- Test JSON helper no longer turns `false` into `null` (test-only).
+
+### Validation
+- Automated: 236 Lua tests (layout fidelity against the mockups, shell navigation with stubbed widgets, preferences,
+  and all earlier regression tests), tooling tests, and an end-to-end update from the real v0.3.1-rc.1 tree.
+- Not validated inside KOReader or on a Kindle: no emulator was available; the drawing code (`ui/canvas.lua`) has only
+  been exercised with stubbed widgets. Awaiting the owner's visual and functional test on the Kindle.
+
 ## [0.3.1-rc.1] - 2026-12-06 (pre-release for the on-device update test)
 
 ### Changed

@@ -134,6 +134,12 @@ function Personal:markFinished(report, finished)
     return finished and true or false
 end
 
+-- The reading-history entry of a report (nil = never opened).
+function Personal:entry(id)
+    self:_load()
+    return self.doc.history[tostring(id)]
+end
+
 function Personal:isFinished(id)
     self:_load()
     local e = self.doc.history[tostring(id)]

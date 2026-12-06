@@ -112,7 +112,10 @@ local function enc(v, out)
             out[#out + 1] = "{"
             for i, k in ipairs(keys) do
                 if i > 1 then out[#out + 1] = "," end
-                enc(k, out); out[#out + 1] = ":"; enc(v[k] ~= nil and v[k] or v[tonumber(k)], out)
+                enc(k, out); out[#out + 1] = ":"
+                local val = v[k]
+                if val == nil then val = v[tonumber(k)] end -- `false` is a real value, not "missing"
+                enc(val, out)
             end
             out[#out + 1] = "}"
         end

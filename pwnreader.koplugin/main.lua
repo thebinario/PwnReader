@@ -60,6 +60,24 @@ local function settingItem(text, key)
     }
 end
 
+-- "Automatically mark as read": when the reader reaches the end of a downloaded PwnReader report.
+-- Never consumes the event (KOReader's own end-of-document handling still runs).
+function PwnReader:onEndOfBook()
+    pcall(function()
+        local app = require("pwnreader/app").get()
+        if not app.prefs:get().auto_mark_read then return end
+        local file = self.ui and self.ui.document and self.ui.document.file
+        if not file then return end
+        for _i, e in ipairs(app.library:list()) do
+            if app.library:epubPath(e.id) == file then
+                app.personal:markFinished(e, true)
+                return
+            end
+        end
+    end)
+    return false
+end
+
 function PwnReader:openResults(spec, title)
     require("pwnreader/ui/results").show(self, require("pwnreader/app").get(), { spec = spec, title = title })
 end
@@ -69,6 +87,13 @@ function PwnReader:addToMainMenu(menu_items)
         text = _("PwnReader"),
         sorting_hint = "more_tools",
         sub_item_table = {
+            {
+                text = _("Open PwnReader"),
+                keep_menu_open = true,
+                callback = function()
+                    require("pwnreader/ui/shell").show(self, require("pwnreader/app").get(), { tab = "discover" })
+                end,
+            },
             {
                 text = _("Latest Reports"),
                 keep_menu_open = true,

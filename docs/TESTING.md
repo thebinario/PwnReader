@@ -100,3 +100,19 @@ Record: Kindle model, firmware, jailbreak, KOReader version, PwnReader version.
 10. [ ] Repeated rapid requests: no crash on HTTP 429 (message shown).
 11. [ ] Memory/battery: load 100+ rows, download 5 reports, note behaviour and battery drop.
 12. [ ] Large report (50 KB+ body) downloads and opens without freezing.
+
+## v0.3.1-rc.2 interface checklist (Kindle)
+Install by OTA from rc.1: PwnReader > Open PwnReader > Updates > enable **Include pre-releases** (Settings or Updates) >
+Check for updates > Download > Install > restart. Then, in PwnReader > **Open PwnReader**:
+1. Discover loads real reports; 5 rows per page; swipe left/right and the pager work; "Load more" happens at the last loaded page.
+2. Chips Unread/Reading/Read filter the loaded list and show "local filter"; All restores it.
+3. Filters (title row) opens the filter editor; applying reloads the list. Tap a row: details; Open reads the report.
+4. After reading a report, Library shows counts, "Continue reading" with progress, and the three shortcuts work.
+5. Updates: Check for updates works; Release notes; Restore previous version (still unreported); the two toggles.
+6. Settings: density (7 rows compact), show date/progress, auto-mark-read (finish a report -> it appears as Read),
+   offline storage opens the Offline Library, providers, startup check, About.
+7. Bottom navigation switches tabs; "Close" exits; Back key (if the device has one) exits; the old menu entries still work.
+8. E-Ink: no ghosting problems on tab switch; text legible; touch targets comfortable. Note device model/firmware/KOReader version.
+Automated coverage: `tests/unit/layout_spec.lua` (mockup fidelity), `tests/integration/shell_spec.lua`,
+`tests/unit/preferences_spec.lua`; `scripts/render_preview.py` makes SVGs of the layout (not device screenshots).
+Not covered by any test: real drawing in KOReader (fonts, glyph coverage of "✓", refresh behaviour).

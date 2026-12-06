@@ -42,6 +42,7 @@ function App.get()
         storage = storage,
         library = library,
         personal = require("pwnreader/services/personal_service").new(storage),
+        prefs = require("pwnreader/services/preferences_service").new(storage),
         service = ReportService.new(HackerOne.new(http), library, storage),
     }
     return instance

@@ -88,3 +88,21 @@ Not measured on a device (see docs/TESTING.md).
 - Undocumented HackerOne endpoints can change or add bot protection (a challenge page is reported as
   `invalid_response`, never crashes).
 - Hostname check uses LuaSec `cert:extensions()/subject()`; it fails closed if absent but is untested on device.
+
+## Interface: Minimalist Security Library (v0.3.1-rc.2)
+`ui/shell.lua` (controller) -> `ui/screens/{discover,mylibrary,updates,settings}.lua` (pure builders) -> `ui/layout.lua`
+(primitives in 600 x 800 design space) -> `ui/canvas.lua` (one native KOReader `InputContainer` that paints the display
+list with `Blitbuffer` and `TextWidget`, scales by the real screen size, maps taps to zones, handles swipes and the Back key).
+- Screens use REAL data only: HackerOne search (existing service), `personal_service` (history/favorites), the library
+  index, `update_state`, KOReader's own `percent_finished` (read via `DocSettings`, best effort).
+- Preferences: `services/preferences_service.lua` -> `preferences.json` in the data directory.
+- Status chips filter only the loaded reports and say "local filter"; counts and server filters are unchanged.
+- Reused unchanged: filter editor, report details, offline/favorites/history lists, release notes viewer, updater services.
+- A book opening closes the shell (`Common.before_book` hook) so no widget stays under the reader.
+- KOReader APIs confirmed in source: `Blitbuffer.gray`, `bb:paintRect/paintBorder/paintRoundedRect`, `TextWidget`
+  (`getBaseline`, `max_width`), `Font:getFace`, `Screen:scaleBySize`, `InputContainer` gestures, `UIManager:setDirty`,
+  the `EndOfBook` event, `Device:hasKeys`, `powerd:getCapacity`.
+- Deviations from the mockups (documented): a "Close" control in the header, "Filters" on the Discover title row,
+  a result count and "local filter" note beside the pager, unread marker drawn as a circle instead of the "●" glyph,
+  pager/chevron spacing uses ASCII spaces, Updates adds the two updater toggles, row values shown before the chevrons,
+  no letter-spacing on the tagline (TextWidget has none).

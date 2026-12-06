@@ -69,21 +69,17 @@ local function offerRestart(app_module)
     end
 end
 
-function UpdateUI.show(plugin)
+-- The user-initiated actions, shared by the Software Update dialog and the Updates tab.
+-- hooks = { refresh = function() (re-render after state changed), dismiss = function() (close the host UI) }
+function UpdateUI.actions(plugin, hooks)
     local app_module = require("pwnreader/app")
     local up = app_module.updater()
-    local dialog
-
-    local function reopen()
-        if dialog then UIManager:close(dialog) end
-        UpdateUI.show(plugin)
-    end
 
     local function check()
         Common.whenOnline(function()
             Common.busy(_("Checking for updates…"), function() return up.update:check() end, function(result, err)
                 if not result then return Common.showError(err) end
-                reopen()
+                hooks.refresh()
             end)
         end)
     end
@@ -101,7 +97,7 @@ function UpdateUI.show(plugin)
                     function(result, err)
                         if not result then return Common.showError(err) end
                         up.update:cleanup()
-                        if dialog then UIManager:close(dialog) end
+                        hooks.dismiss()
                         offerRestart(app_module)
                     end)
             end,
@@ -115,7 +111,7 @@ function UpdateUI.show(plugin)
             Common.busy(_("Downloading and verifying…"), function() return up.update:download() end, function(staged, err)
                 if not staged then return Common.showError(err) end
                 Common.toast(_("Download verified (SHA-256). Ready to install."), 4)
-                reopen()
+                hooks.refresh()
             end)
         end)
     end
@@ -133,7 +129,7 @@ function UpdateUI.show(plugin)
             ok_callback = function()
                 Common.busy(_("Restoring…"), function() return up.installer:rollback() end, function(result, err)
                     if not result then return Common.showError(err) end
-                    if dialog then UIManager:close(dialog) end
+                    hooks.dismiss()
                     offerRestart(app_module)
                 end)
             end,
@@ -142,29 +138,45 @@ function UpdateUI.show(plugin)
 
     local function showNotes()
         local latest = up.state:get().latest
-        if not latest then return end
+        if not latest then return Common.toast(_("Check for updates first."), 3) end
         UIManager:show(TextViewer:new{
             title = "PwnReader v" .. latest.version,
             text = (latest.notes ~= "" and latest.notes or _("No release notes were published.")),
         })
     end
 
+    return { check = check, install = install, download = download, restore = restore, notes = showNotes }
+end
+
+function UpdateUI.show(plugin)
+    local app_module = require("pwnreader/app")
+    local up = app_module.updater()
+    local dialog
+
+    local function reopen()
+        if dialog then UIManager:close(dialog) end
+        UpdateUI.show(plugin)
+    end
+    local act = UpdateUI.actions(plugin, { refresh = reopen, dismiss = function()
+        if dialog then UIManager:close(dialog) end
+    end })
+
     local state = up.state:get()
     local backups = up.backups:list()
-    local rows = { { { text = _("Check for updates"), callback = check } } }
+    local rows = { { { text = _("Check for updates"), callback = act.check } } }
     -- Nothing to install or download while a finished install waits for KOReader to restart.
     local awaiting_restart = app_module.restart_pending or state.phase == "restart_pending"
     if not awaiting_restart and up.update.staged then
-        rows[#rows + 1] = { { text = _("Install update"), callback = install } }
+        rows[#rows + 1] = { { text = _("Install update"), callback = act.install } }
     elseif not awaiting_restart and state.status == "available" and state.latest and state.latest.installable then
-        rows[#rows + 1] = { { text = _("Download update"), callback = download } }
+        rows[#rows + 1] = { { text = _("Download update"), callback = act.download } }
     end
     if state.latest and state.latest ~= false then
-        rows[#rows + 1] = { { text = _("Release notes"), callback = showNotes } }
+        rows[#rows + 1] = { { text = _("Release notes"), callback = act.notes } }
     end
     for _i, b in ipairs(backups) do
         if b.version ~= Config.VERSION then
-            rows[#rows + 1] = { { text = _("Restore previous version") .. " (v" .. b.version .. ")", callback = restore } }
+            rows[#rows + 1] = { { text = _("Restore previous version") .. " (v" .. b.version .. ")", callback = act.restore } }
             break
         end
     end
