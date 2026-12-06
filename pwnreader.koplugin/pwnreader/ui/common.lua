@@ -1,8 +1,10 @@
 -- Shared UI helpers built only on KOReader's native widgets.
 local UIManager = require("ui/uimanager")
 local InfoMessage = require("ui/widget/infomessage")
+local InputDialog = require("ui/widget/inputdialog")
 local NetworkMgr = require("ui/network/manager")
 local Errors = require("pwnreader/core/errors")
+local _ = require("gettext")
 
 local Common = {}
 
@@ -51,6 +53,33 @@ function Common.openBook(plugin, path, before_open)
     else
         ReaderUI:showReader(path)
     end
+end
+
+-- Single-field text prompt. `on_ok(text)` receives the raw input (possibly empty).
+-- opts: { title, description, input, hint, input_type, on_ok }
+function Common.prompt(opts)
+    local dialog
+    dialog = InputDialog:new{
+        title = opts.title,
+        description = opts.description,
+        input = opts.input or "",
+        input_hint = opts.hint,
+        input_type = opts.input_type,
+        buttons = { {
+            { text = _("Cancel"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = _("OK"), is_enter_default = true, callback = function()
+                local text = dialog:getInputText()
+                UIManager:close(dialog)
+                opts.on_ok(text or "")
+            end },
+        } },
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function Common.formatInt(n)
+    return (string.format("%d", n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
 end
 
 return Common

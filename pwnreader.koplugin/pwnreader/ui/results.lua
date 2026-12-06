@@ -1,23 +1,57 @@
--- "Latest Reports": paginated list backed by HackerOne's public Hacktivity feed.
+-- Report results list: latest feed, keyword search, category/program/bounty views.
+-- Backed by HackerOne's server-side search, so counts and ordering describe the WHOLE public
+-- base. When the count is capped by HackerOne's 10,000-hit window, the header says so.
 local UIManager = require("ui/uimanager")
 local Menu = require("ui/widget/menu")
 local Device = require("device")
 local Screen = Device.screen
+local Config = require("pwnreader/config")
+local Query = require("pwnreader/domain/query")
 local Report = require("pwnreader/domain/report")
 local Common = require("pwnreader/ui/common")
+local Filters = require("pwnreader/ui/filters")
 local ReportDetails = require("pwnreader/ui/report_details")
 local _ = require("gettext")
 
-local ReportsUI = {}
+local Results = {}
 
--- Bound memory: stop offering "Load more" after this many rows are held.
-local MAX_LOADED = 500
+local function totalLabel(state)
+    if state.total == nil then return _("unknown number of results") end
+    if state.total_exact then
+        return state.total == 1 and _("1 result") or (Common.formatInt(state.total) .. " " .. _("results"))
+    end
+    return Common.formatInt(state.total) .. "+ " .. _("results (HackerOne search limit)")
+end
 
-function ReportsUI.show(plugin, app)
-    local state = { reports = {}, cursor = nil, total = nil, menu = nil }
+-- opts: { title = string, spec = domain/query spec }
+function Results.show(plugin, app, opts)
+    local state = {
+        spec = Query.copy(opts.spec), title = opts.title or _("Reports"),
+        reports = {}, cursor = nil, total = nil, total_exact = false, menu = nil,
+    }
+    local max_loaded = Config.HACKERONE.MAX_LOADED
 
-    local function buildItems()
-        local items = {}
+    local buildItems
+
+    local function openFilters()
+        Filters.show(plugin, {
+            spec = state.spec, app = app,
+            on_apply = function(new_spec)
+                state.spec = new_spec
+                Results._reload(plugin, app, state, buildItems)
+            end,
+        })
+    end
+
+    buildItems = function()
+        local summary, sort_label = Query.describe(state.spec)
+        local items = {
+            {
+                text = _("Filters: ") .. summary .. "  |  " .. sort_label .. "  |  " .. totalLabel(state),
+                mandatory = _("change"),
+                callback = openFilters,
+            },
+        }
         for _, r in ipairs(state.reports) do
             local mandatory = {}
             if app.library:isDownloaded(r.id) then mandatory[#mandatory + 1] = "✓" end
@@ -32,29 +66,44 @@ function ReportsUI.show(plugin, app)
                 callback = function()
                     ReportDetails.show(plugin, app, r, {
                         on_open = function() if state.menu then UIManager:close(state.menu) end end,
-                        on_changed = function() ReportsUI._refresh(state, buildItems) end,
+                        on_changed = function() Results._refresh(state, buildItems) end,
                     })
                 end,
             }
         end
-        if state.cursor and #state.reports < MAX_LOADED then
+        if #state.reports == 0 then
+            items[#items + 1] = { text = _("No reports match these filters. Tap the first row to change them."),
+                select_enabled = false }
+        elseif state.cursor and #state.reports < max_loaded then
+            local of = state.total and (" " .. _("of") .. " " .. Common.formatInt(state.total)
+                .. (state.total_exact and "" or "+")) or ""
             items[#items + 1] = {
-                text = _("Load more…"),
+                text = _("Load more…") .. " (" .. #state.reports .. of .. ")",
                 bold = true,
-                callback = function() ReportsUI._loadMore(state, app, buildItems) end,
+                callback = function() Results._loadMore(plugin, app, state, buildItems) end,
             }
+        elseif state.cursor then
+            items[#items + 1] = { select_enabled = false, text = string.format(
+                _("Showing the first %d results. Narrow the filters to see others."), #state.reports) }
+        elseif state.total == nil or not state.total_exact or state.total > #state.reports then
+            -- The server reported no further pages although more results exist: say so, never imply completeness.
+            local of = state.total and (Common.formatInt(state.total) .. (state.total_exact and "" or "+")) or "?"
+            items[#items + 1] = { select_enabled = false, text = string.format(
+                _("Showing %d of %s matching reports. HackerOne's public search returns at most %d results per search; narrow the filters (keywords, severity, program, year…) to reach the others."),
+                #state.reports, of, Config.HACKERONE.PUBLIC_WINDOW) }
         end
         return items
     end
 
     Common.whenOnline(function()
-        Common.busy(_("Loading latest reports…"), function()
-            return app.service:latest(nil)
+        Common.busy(_("Loading reports…"), function()
+            return app.service:search(state.spec, nil)
         end, function(page, err)
             if not page then return Common.showError(err) end
-            state.reports, state.cursor, state.total = page.reports, page.next_cursor, page.total
+            state.reports, state.cursor = page.reports, page.next_cursor
+            state.total, state.total_exact = page.total, page.total_exact
             state.menu = Menu:new{
-                title = _("Latest Reports"),
+                title = state.title,
                 item_table = buildItems(),
                 is_borderless = true,
                 is_popout = false,
@@ -68,15 +117,30 @@ function ReportsUI.show(plugin, app)
     end)
 end
 
-function ReportsUI._refresh(state, buildItems)
+function Results._refresh(state, buildItems)
     if state.menu then state.menu:switchItemTable(nil, buildItems(), nil) end
 end
 
-function ReportsUI._loadMore(state, app, buildItems)
-    local first_new = #state.reports + 1
+-- Re-run page 1 with the (changed) spec. On failure the previous results stay visible.
+function Results._reload(plugin, app, state, buildItems)
+    Common.whenOnline(function()
+        Common.busy(_("Searching…"), function()
+            return app.service:search(state.spec, nil)
+        end, function(page, err)
+            if not page then return Common.showError(err) end
+            state.reports, state.cursor = page.reports, page.next_cursor
+            state.total, state.total_exact = page.total, page.total_exact
+            if state.menu then state.menu:switchItemTable(nil, buildItems(), nil) end
+        end)
+    end)
+end
+
+function Results._loadMore(plugin, app, state, buildItems)
+    -- +1 skips the header row; the first new report lands right after the old last one.
+    local first_new = #state.reports + 2
     Common.whenOnline(function()
         Common.busy(_("Loading more reports…"), function()
-            return app.service:latest(state.cursor)
+            return app.service:search(state.spec, state.cursor)
         end, function(page, err)
             if not page then return Common.showError(err) end
             local seen = {}
@@ -85,11 +149,10 @@ function ReportsUI._loadMore(state, app, buildItems)
                 if not seen[r.id] then state.reports[#state.reports + 1] = r end
             end
             state.cursor = page.next_cursor
-            if state.menu then
-                state.menu:switchItemTable(nil, buildItems(), first_new)
-            end
+            state.total, state.total_exact = page.total or state.total, page.total_exact
+            if state.menu then state.menu:switchItemTable(nil, buildItems(), first_new) end
         end)
     end)
 end
 
-return ReportsUI
+return Results
