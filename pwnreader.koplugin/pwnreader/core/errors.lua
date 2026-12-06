@@ -38,7 +38,7 @@ function Errors.describe(e)
     if e.kind == K.TIMEOUT then return "The connection timed out." end
     if e.kind == K.TLS then return "Secure connection failed: " .. e.message end
     if e.kind == K.RATE_LIMITED then
-        return "HackerOne is rate limiting requests. Try again in a minute."
+        return (e.service or "HackerOne") .. " is rate limiting requests. Try again in a minute."
     end
     if e.kind == K.NOT_FOUND then return "Not found (the report may no longer be public)." end
     if e.kind == K.API_CHANGED then

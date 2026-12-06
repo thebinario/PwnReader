@@ -35,6 +35,26 @@ return {
         MAX_REPORT_BYTES = 8 * 1024 * 1024,
     },
 
+    -- Version of the on-disk data layout (library index, settings). Bump only with a migration.
+    DATA_SCHEMA = 1,
+
+    -- Native updater. The repository is fixed: updates are only ever taken from this project's
+    -- published GitHub Releases (never from branches or "Source code" archives).
+    UPDATE = {
+        REPO = "thebinario/PwnReader",
+        API_BASE = "https://api.github.com",
+        -- Exact hosts (no subdomains): API, release download, and GitHub's release asset CDNs.
+        HOSTS = { "api.github.com", "github.com", "objects.githubusercontent.com",
+            "release-assets.githubusercontent.com" },
+        PLUGIN_DIR_NAME = "pwnreader.koplugin",
+        MAX_API_BYTES = 1024 * 1024,
+        MAX_META_BYTES = 64 * 1024,      -- manifest and checksum files
+        MAX_ZIP_BYTES = 4 * 1024 * 1024,
+        MAX_NOTES_CHARS = 6000,
+        CHECK_INTERVAL = 24 * 3600,      -- minimum seconds between automatic checks
+        DEFAULT_SETTINGS = { check_on_startup = false, include_prereleases = false, keep_backup = true },
+    },
+
     -- Subdirectory of KOReader's data dir used for all plugin state.
     DATA_SUBDIR = "pwnreader",
 }

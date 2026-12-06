@@ -62,9 +62,10 @@ function Http.parseUrl(url)
     return { scheme = scheme, host = host, path = path, url = "https://" .. host .. path }
 end
 
-function Http.hostAllowed(host, allowed)
+-- `exact`: only the listed hosts themselves (no subdomains), used by the updater.
+function Http.hostAllowed(host, allowed, exact)
     for _, a in ipairs(allowed) do
-        if host == a or host:sub(-(#a + 1)) == "." .. a then return true end
+        if host == a or (not exact and host:sub(-(#a + 1)) == "." .. a) then return true end
     end
     return false
 end
@@ -98,7 +99,7 @@ function Http:request(req)
     local last_err
 
     while true do
-        if not Http.hostAllowed(parsed.host, self.allowed_hosts) then
+        if not Http.hostAllowed(parsed.host, self.allowed_hosts, self.exact_hosts) then
             return nil, Errors.new(K.FORBIDDEN_URL, "host not allowed: " .. parsed.host)
         end
 
