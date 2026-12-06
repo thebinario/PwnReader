@@ -13,8 +13,10 @@ h1 { font-size: 1.4em; } h2 { font-size: 1.2em; margin-top: 1.2em; }
 h3, h4, h5, h6 { font-size: 1.05em; }
 pre { font-family: monospace; font-size: 0.85em; white-space: pre-wrap; border: 1px solid #888; padding: 0.4em; }
 code { font-family: monospace; font-size: 0.9em; }
-p.codelabel { font-family: monospace; font-size: 0.7em; font-weight: bold; margin: 0.9em 0 0.1em 0; }
-pre.code { border: 0; border-left: 3px solid #666; padding: 0.3em 0.5em; }
+p.codelabel { font-family: monospace; font-size: 0.7em; font-weight: bold; margin: 0.9em 0 0.1em 0; page-break-after: avoid; }
+pre.code { border: 0; border-left: 3px solid #666; padding: 0.3em 0.5em; hyphens: none; text-align: left; }
+pre.code code { hyphens: none; }
+pre { hyphens: none; }
 blockquote { margin: 0.5em 0 0.5em 1em; padding-left: 0.6em; border-left: 2px solid #888; }
 table { border-collapse: collapse; } th, td { border: 1px solid #888; padding: 0.2em 0.4em; text-align: left; }
 table.meta th { white-space: nowrap; }

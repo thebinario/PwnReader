@@ -122,8 +122,7 @@ function ReportDetails._display(plugin, app, report, opts)
     -- Smart Code Reader: code blocks from the loaded content, or the originals saved with the download.
     local blocks = {}
     if app.code then
-        if report.content then blocks = app.code.analyze(report.content)
-        elseif downloaded then blocks = app.code:loadBlocks(report.id) or {} end
+        blocks = app.code:blocksFor(report, downloaded, downloaded and app.library:epubPath(report.id) or nil)
     end
     if #blocks > 0 then
         second[#second + 1] = { text = string.format(_("Code blocks (%d)"), #blocks), callback = function()

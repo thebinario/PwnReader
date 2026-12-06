@@ -10,6 +10,33 @@ local _ = require("gettext")
 
 local CodeViewer = {}
 
+local DEFAULT_COLUMNS = 38
+
+-- How many monospace columns fit in the viewer: measure one character of the very face TextViewer uses for
+-- text_type "code" ("smallinfont" at the size the user chose in the viewer's own menu, default 16) and divide
+-- the text area (TextViewer's default width minus padding/scrollbar) by it. Falls back to a safe default.
+function CodeViewer.columns()
+    local ok, cols = pcall(function()
+        local Font = require("ui/font")
+        local Screen = require("device").screen
+        local TextWidget = require("ui/widget/textwidget")
+        local size = 16
+        local saved = G_reader_settings and G_reader_settings:readSetting("textviewer_text_types")
+        if type(saved) == "table" and type(saved.code) == "table" and tonumber(saved.code.font_size) then
+            size = tonumber(saved.code.font_size)
+        end
+        local face = Font:getFace("smallinfont", size)
+        local tw = TextWidget:new{ text = "M", face = face }
+        local char_w = tw:getWidth()
+        if tw.free then tw:free() end
+        if not char_w or char_w <= 0 then return nil end
+        local avail = Screen:getWidth() - Screen:scaleBySize(30) - Screen:scaleBySize(36)
+        return math.floor(avail / char_w)
+    end)
+    if ok and type(cols) == "number" and cols >= 16 and cols <= 200 then return cols end
+    return DEFAULT_COLUMNS
+end
+
 -- report = { id, title }; blocks from CodeBlockService; state = { original = bool }
 function CodeViewer.open(app, report, blocks, index, state)
     state = state or { original = false }
@@ -17,10 +44,11 @@ function CodeViewer.open(app, report, blocks, index, state)
     if not block then return end
     local viewer
     local label = app.code.label(block.lang)
-    local text, info = app.code:view(block, { original = state.original })
+    local text, info = app.code:view(block, { original = state.original, width = CodeViewer.columns() })
     local title = string.format("%s · %d/%d · %d %s", label, index, #blocks, block.line_count or info.lines,
         (block.line_count or info.lines) == 1 and _("line") or _("lines"))
     if block.lang_source == "detected" then title = title .. " · " .. _("auto-detected") end
+    if block.recovered then title = title .. " · " .. _("recovered") end
     if info.reformatted then title = title .. " · " .. _("formatted view") end
     local function reopen(i, st)
         UIManager:close(viewer)
