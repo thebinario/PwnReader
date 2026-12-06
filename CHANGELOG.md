@@ -11,9 +11,25 @@ versioning: [SemVer](https://semver.org/).
   (report details -> Code blocks) with numbered lines, marked visual wrapping, JSON/HTTP-body re-indenting,
   Original/Formatted switch, block navigation and export of the original. Originals are kept offline in
   `<id>.code.json`. Settings: PwnReader > Settings > Code & Technical Content. See `docs/SMART_CODE_READER.md`.
+- Indented (4-space/tab) Markdown code blocks, detected conservatively (never inside paragraphs or lists).
+- Display-only XML/HTML re-indent (only whitespace between tags changes; gives up on odd input).
+- Optional monochrome emphasis (bold keywords, grey italic comments) through TextViewer's HTML mode; off by default.
+- Reports downloaded before this feature: their code blocks are recovered from the saved EPUB the first time they are
+  opened (marked "recovered"); nothing is removed or re-downloaded.
+- Developer tooling: `scripts/setup-dev.sh`, `install-local.sh`, `run-emulator.sh`, `test.sh` (KOReader emulator
+  at 600x800 on Linux/WSL2), plus screenshots in `docs/screenshots/smart-code-reader/`.
+- `docs/DESIGN_SYSTEM.md`.
+
+### Fixed
+- Code in new EPUBs was hyphenated by the reader engine and the language label could be orphaned at a page end
+  (found by running the real engine).
+- The Code Viewer's wrapping width is measured from the real monospace face with a safety margin, so TextViewer never
+  re-wraps a line without a marker.
 
 ### Validation
-- Implemented and covered by automated tests only; not run in KOReader, not approved on a Kindle.
+- Implemented; 278 automated Lua tests pass. Run in the KOReader 2026.07.1 emulator (Linux, 600x800) on real
+  HackerOne reports (Code Viewer, EPUB rendering, export, offline originals, old-download recovery).
+  NOT tested on a physical Kindle.
 
 ## [0.3.1] - 2026-12-06 (Minimalist Security Library interface)
 

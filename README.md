@@ -39,7 +39,7 @@ Not implemented yet: storage quotas, annotation integration, detailed reading st
 
 **Smart Code Reader (in development, branch `feature/smart-code-reader`):** code blocks in reports are labelled by language and
 open in a dedicated Code Viewer with numbered lines and JSON/HTTP formatting, while the original text is always preserved.
-Automated tests only so far; see [docs/SMART_CODE_READER.md](docs/SMART_CODE_READER.md).
+Tested automatically and in the KOReader emulator, not yet on a Kindle; see [docs/SMART_CODE_READER.md](docs/SMART_CODE_READER.md).
 
 ## Install
 

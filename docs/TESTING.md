@@ -103,7 +103,9 @@ Record: Kindle model, firmware, jailbreak, KOReader version, PwnReader version.
 
 ## Smart Code Reader checklist (Kindle, branch `feature/smart-code-reader`; not yet run on a device)
 See the numbered list at the end of [SMART_CODE_READER.md](SMART_CODE_READER.md). Automated: `tests/unit/smart_code_spec.lua`,
-`tests/integration/code_reader_spec.lua`. Not done: emulator run and real screenshots (no KOReader emulator here).
+`tests/integration/code_reader_spec.lua`. Emulator (done, KOReader 2026.07.1 Linux, 600x800, WSL2): real reports with
+JavaScript, HTTP, Python, Bash and JSON blocks, EPUB rendering, export, offline sidecar, old-download recovery;
+screenshots in `docs/screenshots/smart-code-reader/`. Reproduce with `scripts/setup-dev.sh`, `scripts/run-emulator.sh`.
 
 ## v0.3.1-rc.2 interface checklist (Kindle)
 Install by OTA from rc.1: PwnReader > Open PwnReader > Updates > enable **Include pre-releases** (Settings or Updates) >
