@@ -1,4 +1,4 @@
-"""Build dist/pwnreader-<version>.zip containing the pwnreader.koplugin/ folder.
+"""Build dist/PwnReader-v<version>.zip containing the pwnreader.koplugin/ folder.
 
 Dev-only helper (stdlib only). The version is read from pwnreader.koplugin/pwnreader/config.lua.
     python scripts/package.py
@@ -12,7 +12,7 @@ version = re.search(r'VERSION = "([^"]+)"', cfg).group(1)
 
 out_dir = os.path.join(root, "dist")
 os.makedirs(out_dir, exist_ok=True)
-out = os.path.join(out_dir, f"pwnreader-{version}.zip")
+out = os.path.join(out_dir, f"PwnReader-v{version}.zip")
 
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # reproducible archives
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:

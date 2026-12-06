@@ -31,6 +31,8 @@ APIs verified present in source: `Menu:new/switchItemTable/onMenuSelect/onMenuHo
 `socketutil:set_timeout/reset_timeout`, `json` (`pcall(JSON.decode, ...)`, null is a function),
 `more_tools` menu hint (present in `filemanager_menu_order.lua`).
 Notes: `Menu:onMenuSelect` calls `close_callback` after every choice, so PwnReader leaves it unset.
+v0.2.0 additionally uses `InputDialog` (`getInputText`, `onShowKeyboard`, `input_type`, `description`),
+`Menu` items with `select_enabled = false`, `mandatory` and `bold`, `Menu:switchItemTable(nil, items, n)`.
 TLS: koreader-base commit `a85fba9e97` (2026-10-23) "luasec: improve default security" added default verification,
 hostname checking and a certifi CA bundle at `data/ca-bundle.crt`. Latest tagged release seen: v2026.07.1
 (2026-08-01), so stable releases may still lack it.
@@ -49,13 +51,25 @@ hostname checking and a certifi CA bundle at `data/ca-bundle.crt`. Latest tagged
   Apache-2.0 attribution is kept here. Not yet used: program/severity/CWE/bounty filters (v0.2.0).
 - Limitations: undocumented API; `total_count` capped at 10000; program filtering requires
   `query_string` on `team_handle` (structured `team_id` filter was removed upstream).
+- **Re-consulted for v0.2.0.** h1grep applies keyword/severity/CWE filters *client-side* after downloading pages.
+  PwnReader instead found, by probing, that the search index evaluates them server-side through Lucene
+  `query_string` (`severity_rating:(a OR b)`, `cwe:"..."`, `team_handle:"..."`, `total_awarded_amount:[a TO b]`,
+  `disclosed_at:[..]`), which gives exact counts and avoids partial local results. Structured `terms`/`range`
+  filters do NOT accept those fields (`TermsFilterInput`/`RangeInput` reject them), so `query_string` is the way.
+  `disclosed:true` replaces `substate: resolved` (resolved-only hid e.g. 56 of 370 SSRF disclosures).
+- Verified 2026-12-06 with `scripts/live_contract_check.py`: filters honoured, sort monotonic, no duplicate
+  rows, empty search -> `total_count: 0`.
+- **Paging window:** anonymous search serves 50 results per query (page 2 of 25 ends with `hasNextPage: false`;
+  later offsets only return 10-row pages and are not followed). Reproduced with slow cadence, so not throttling.
 - Live check 2026-12-06: anonymous POST returned HTTP 200 with data; per-report
   `GET /reports/<id>.json` returned full Markdown (`visibility: "full"`) with no auth and no rate-limit headers
   observed over ~10 requests (limits unknown; backoff implemented regardless).
 
 ## hackerone-reports / HackerOne-Disclosed-Reports
 - hackerone-reports: Python scripts + `data.csv` (columns `program,title,link,upvotes,bounty,vuln_type`).
-  Useful as taxonomy input for v0.2.0 categories; no license declared, so no data or code is copied.
+  Its `vuln_type` values (15,316 rows) were used as *candidate names* for `domain/taxonomy.lua`; each name was
+  then verified against HackerOne's live index (66 kept). No file or data was copied; no license is declared. The
+  11 category groups are PwnReader's own.
 - HackerOne-Disclosed-Reports: the analysed checkout contains no files (single "Auto Update" commit, empty tree),
   so it cannot serve as an alternate source today. No license declared.
 

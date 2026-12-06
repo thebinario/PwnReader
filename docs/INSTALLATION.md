@@ -1,6 +1,6 @@
 # Installation
 
-> Not yet validated on a physical Kindle. Report your device/firmware/KOReader version when you try it.
+> v0.1.0 was approved on a physical Kindle; v0.2.0 awaits approval. Report your device/firmware/KOReader version when you try it.
 
 ## Requirements
 - Kindle with a working jailbreak and KOReader installed (target: SpringBreak + a recent KOReader build).
@@ -9,7 +9,7 @@
 - Wi-Fi only for browsing/downloading. Reading downloaded reports is fully offline.
 
 ## Install
-1. Build or download `pwnreader-<version>.zip` (`python scripts/package.py` creates `dist/pwnreader-0.1.0.zip`).
+1. Build or download `PwnReader-v<version>.zip` (`python scripts/package.py` creates `dist/PwnReader-v0.2.0.zip`).
 2. Unzip it. You get a folder named `pwnreader.koplugin`.
 3. Connect the Kindle over USB and copy that folder into KOReader's plugins directory.
    Typical location: `/mnt/us/koreader/plugins/` (KOReader folder next to `reader.lua`; some setups use
