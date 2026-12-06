@@ -14,6 +14,8 @@ HackerOne vulnerability disclosures offline on an e-ink Kindle. Everything runs 
 no backend, server or companion app.
 
 > **Status:** v0.1.0 and v0.2.0 (Report Explorer) were both tested and approved on a physical Kindle by the owner.
+> **v0.3.0 (Personal Library + Native Updater) is implemented and passes the automated tests, but has not been
+> approved on a Kindle yet.** Update from the device: Settings > Software Update ([docs/OTA_UPDATES.md](docs/OTA_UPDATES.md)).
 > The on-device checklist is in [docs/TESTING.md](docs/TESTING.md).
 
 ## What works
@@ -27,7 +29,10 @@ no backend, server or companion app.
 - **Report details**, **Download** as EPUB, **Open** in KOReader's reader, **Remove**; **Downloaded Reports**
   works fully offline.
 
-Not implemented yet (and not shown in the menu): favorites, reading history, settings. See [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Favorites**, **Reading History** (open counts, "mark as read" date), **Settings > Software Update** (v0.3.0, not yet
+  approved on a Kindle).
+
+Not implemented yet: storage quotas, annotation integration, detailed reading statistics. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Install
 

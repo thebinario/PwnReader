@@ -35,8 +35,20 @@ Installed, tested and approved by the project owner on a physical Kindle (detail
 Nothing is filtered locally, so no partial local result can masquerade as the whole base.
 Limits: public search serves the first 50 results per query; `total_count` saturates at 10,000.
 
-## v0.3.0 Personal Library
-Favorites, reading history, storage quota, KOReader annotation integration, statistics.
+## v0.3.0 Personal Library + Native Updater: implemented, tested automatically, awaiting Kindle approval
+Status vocabulary: *implemented* / *tested (automated; no KOReader emulator available)* / *approved on a physical Kindle*.
+| Item | Implemented | Automated tests | Kindle |
+|---|---|---|---|
+| Native updater (check, download, SHA-256, validate, backup, install, rollback) | yes | yes | not yet |
+| `release-manifest.json` in the pipeline | yes | yes (tooling) | n/a |
+| Favorites | yes | yes | not yet |
+| Reading history, read dates, simple stats | yes | yes | not yet |
+| Downloaded count/size shown | yes | yes | not yet |
+| Data schema versioning + migration scaffold | yes | yes | n/a |
+| Storage quotas, KOReader annotation integration, detailed statistics | **no** | - | - |
+
+First OTA test (after approving a manual install of 0.3.0): see `docs/TESTING.md` ("OTA test procedure"); it needs an
+owner-authorised pre-release such as `v0.3.1-rc.1`.
 
 ## v0.4.0 Multi-provider
 Provider interface already exists (`providers/provider.lua`). Candidates: GitHub Security Advisories,
@@ -45,8 +57,8 @@ Project Zero, PortSwigger Research, RSS feeds, Bugcrowd (access terms must be ch
 ## v0.5.0 Study Mode
 Collections, notes, review marks, flashcards, exports.
 
-## v0.6.0 Native Updater
-In-KOReader update from GitHub Releases (version compare, notes, SHA-256, backup, confirmation, rollback). See `docs/RELEASING.md`. Not started.
+## v0.6.0 Release signing
+The updater itself moved into v0.3.0. This version adds signature verification for releases (a checksum only proves integrity), minimum-KOReader checks and resumable downloads.
 
 ## v1.0.0 Public release
 Stable UI, i18n (pt_BR), memory/battery tuning, physical-device test matrix, GitHub Releases, update check.

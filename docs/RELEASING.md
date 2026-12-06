@@ -35,7 +35,7 @@ last one allows a stable tag. No KOReader emulator is available in the current d
    security checks, build). Any failure stops everything; no release is created.
 3. **build**: `scripts/build-release.sh` -> `PwnReader-vX.Y.Z.zip` (only `pwnreader.koplugin/` runtime Lua files + LICENSE;
    deterministic bytes), artifact validation (integrity, safe paths, required files, forbidden files, secrets, packaged
-   version), `PwnReader-vX.Y.Z.zip.sha256`, release notes from the CHANGELOG.
+   version), `PwnReader-vX.Y.Z.zip.sha256`, `release-manifest.json`, release notes from the CHANGELOG.
 4. **publish** (the only job with `contents: write`): re-verify, create a **draft** release with the assets, verify uploaded
    bytes, publish, verify tag/commit/assets. Pre-releases are marked `prerelease` and never become "latest".
 
@@ -83,9 +83,9 @@ notes for it must state that approval came from the owner's own Kindle test, wit
 | "release already exists" | Never overwritten. Inspect it; fix forward with a new PATCH version. |
 | Quality gate fails | Fix on a branch; the tag cannot be reused if it points at the bad commit and the owner must decide. |
 
-## Future: native updater (v0.6.0, not implemented)
-In-KOReader flow: query latest GitHub release, compare versions, show notes, download ZIP over verified TLS, verify SHA-256,
-validate structure, back up the installed plugin, install after user confirmation, allow rollback, ask to restart. No silent
-updates; data directory untouched. Because a checksum published beside the ZIP does not authenticate the publisher, signed
-releases should be evaluated first. The release layout (`PwnReader-vX.Y.Z.zip` + `.sha256`, structure checks in
-`release_tools.py`) is already designed for this.
+## Native updater and the release contract
+From v0.3.0 the plugin updates itself from these releases (see [OTA_UPDATES.md](OTA_UPDATES.md)). Every release must
+therefore keep: assets `PwnReader-vX.Y.Z.zip` (STORE, only `pwnreader.koplugin/` runtime files), `.sha256` and
+`release-manifest.json` (schema 1). The build and `validate-release` enforce it; changing the contract needs a
+manifest `schema` bump and a migration path so already-installed versions can still update. Release **signing** is planned
+(v0.6.0): the checksum is an integrity check only.

@@ -5,16 +5,43 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - Personal Library + Native Updater (not released: awaiting physical-Kindle approval)
+
 ### Added
+- **Native updater** (PwnReader > Settings > Software Update): checks this project's GitHub Releases, shows
+  installed/latest version, last check, status, download size and release notes; downloads the official ZIP,
+  `.sha256` and `release-manifest.json`; verifies SHA-256 (checksum file, manifest and GitHub's recorded digest must
+  agree); validates the package before extracting; backs up the installed version; installs only after confirmation;
+  asks for a KOReader restart; **Restore previous version**. SemVer comparison, optional pre-releases, optional
+  once-a-day startup check (off by default, never turns Wi-Fi on). No server of our own.
+- Updater security: fixed repository and exact host allowlist, only the expected asset names/URLs, download and
+  unpacked size limits, ZIP Slip / absolute path / symlink / duplicate / unexpected-file rejection, STORE-only
+  reader, no code from a package is ever loaded or run, transactional swap with automatic restore.
+  See `docs/OTA_UPDATES.md`.
+- `release-manifest.json` published with each release (version, zip, sha256, size, data schema); CI validates that the
+  ZIP, checksum and manifest agree. ZIPs are now stored uncompressed.
+- **Personal Library**: Favorites (also for reports not downloaded), Reading History with open counts and
+  "mark as read" dates, simple statistics, download count/size in the Downloaded Reports title. Stored in
+  `personal.json` in the data directory.
+- Versioned local data schema (`schema.json`) with backup-before-migration; a newer schema than the code
+  understands is refused.
 - CI workflow (syntax, luacheck, unit/integration/regression tests, tooling tests, structure and security checks,
   build) and a tag-triggered release workflow (annotated SemVer tag validation, quality gate, reproducible ZIP,
   SHA-256, CHANGELOG-derived notes, GitHub Release; pre-releases supported). Actions pinned by SHA, least privilege.
-- `scripts/build-release.sh`, `scripts/bump-version.sh`, `scripts/release_tools.py` and tests for them.
-- `docs/RELEASING.md` (process, rollback, recovery, future native updater plan).
+- `scripts/build-release.sh`, `scripts/bump-version.sh`, `scripts/release_tools.py`; `docs/RELEASING.md`.
 
 ### Changed
 - Plugin version has a single source (`config.lua`); `_meta.lua` carries a checked copy; user agent is derived.
-- `scripts/package.py` now delegates to the release tooling and also writes the `.sha256`.
+- Settings submenu added (Software Update, check on startup, include pre-releases, keep previous backup).
+- Rate-limit messages name the service that limited the request.
+
+### Security
+- Updater treats a package as untrusted data. A checksum published next to the ZIP proves integrity, **not** who
+  published it; signed releases are a future step.
+
+### Not included in 0.3.0
+- Storage quotas, KOReader annotation integration and detailed reading statistics from the original Personal
+  Library plan are not implemented yet (see `docs/ROADMAP.md`).
 
 ## [0.2.0] - 2026-12-06 (Report Explorer)
 

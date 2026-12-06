@@ -12,6 +12,10 @@ where a pattern was adapted, it is noted.
 | hackerone-reports | https://github.com/reddelexc/hackerone-reports | none declared | `1e1dcf5db2274f7a419b59af6f74bdd3c9b2a193` |
 | HackerOne-Disclosed-Reports | https://github.com/ajaysenr/HackerOne-Disclosed-Reports | none declared | `761d5b1d2724acce6c35ff59936d4ea436f815c2` |
 | awesome-koreader | https://github.com/jannick-holm/awesome-koreader | other | `f9bac1ab91cf998f543eebe5dc0806b2a6b56d02` |
+| appstore.koplugin | https://github.com/omer-faruq/appstore.koplugin | GPL-3.0 | `2a9577b414fc9da63606784c71a7f9b6098df73d` |
+| assistant.koplugin | https://github.com/omer-faruq/assistant.koplugin | GPL-3.0 | `6cdc5c817670b1e92696e5373081a828bbc72e53` |
+| kogrim.koplugin | https://github.com/sam-don/kogrim.koplugin | none declared | `5c5ca6dd34ce0544af1aaa769b59d0c2df6363f3` |
+| pluginmanager.koplugin | https://github.com/t2ym5u/pluginmanager.koplugin | GPL-3.0 | `7e228629e113f8bfcc624d440563a50e4f237a34` |
 | LuaSec (as built by KOReader) | https://github.com/lunarmodules/luasec | MIT | `bf4770833c0f1b3a45f116f2f29168d67d0ce7a0` (v1.3.2-15) |
 
 ## QuickRSS (main architecture reference)
@@ -80,3 +84,28 @@ authenticated mode.
 
 ## awesome-koreader
 Used for discovery only (e.g. `appstore.koplugin`, `koreader/contrib`). Nothing integrated.
+
+## Native updater references (v0.3.0, analysed 2026-12-06)
+GPL-3.0 and unlicensed projects were **studied only**; no code was copied (PwnReader is MIT).
+- **assistant.koplugin** `core/updater.lua`: downloads a ZIP into a temp dir, extracts with `ffi/archiver`
+  (`Archiver.Reader`), renames the live plugin to a backup path, renames the extracted folder into place, cleans with
+  `FFIUtil.purgeDir`, then asks for a restart; update-check interval persisted in settings (48 h there; PwnReader: 24 h).
+  Influence: stage outside the live folder, backup-then-rename, restart prompt. Differences: it fetches a branch
+  archive from codeload with no integrity check; PwnReader uses release assets + SHA-256 + a manifest and its own STORE-only reader.
+- **kogrim.koplugin** `lib/kogrim_update.lua`: normalises a repository into the `/releases/latest` API URL
+  (GitHub and Gitea style) and prompts to restart after install. Influence: use `/releases/latest`; PwnReader fixes the
+  repository in code instead of accepting user-supplied URLs.
+- **appstore.koplugin** (`appstore_net_github.lua`, `appstore_install_helpers.lua`, `appstore_updates.lua`): GitHub API
+  access, install into the plugins directory, handling of the `.koplugin` suffix. Influence: confirms that dropping
+  folders into `plugins/` plus a restart is the install model.
+- **pluginmanager.koplugin** `pathguard.lua`: a path guard whose header documents a real bug (substring `find` let
+  `plugins-backup` pass as inside `plugins`) and rejects names with separators, `..`, leading dots or NUL; backups kept
+  outside the plugins directory. Influence: `Archive.safeName`, strict prefix/segment checks, backups in the data dir.
+- **KOReader `frontend/ui/otamanager.lua`**: `NetworkMgr` gating (`isConnected`, rerun when connected), `ConfirmBox`
+  before installing, `InfoMessage` for progress/errors, `Trapper:wrap` for long work. Influence: confirmation + error UI.
+  `UIManager:restartKOReader()` (quit code 85) and `Device:canRestart()` verified in source.
+- **KOReader `frontend/pluginloader.lua`**: only directories whose name ends in `.koplugin` are loaded, and the plugin
+  folder is available as `plugin.path` (used for `self.path`). This is why `pwnreader.koplugin.new/.old` are inert.
+- **GitHub REST docs** (releases, assets, `digest` field): used for `releases/latest`, `releases?per_page`, asset
+  `browser_download_url`/`size`/`state`/`digest`. Limits: 60 unauthenticated requests/hour/IP; 403/429 handled.
+- Not verified in source: `lfs.symlinkattributes` in KOReader's lfs (guarded at runtime).

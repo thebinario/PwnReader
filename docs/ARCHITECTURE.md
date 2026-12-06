@@ -41,6 +41,19 @@ Only `core/transport`, `app` and `ui/*` import KOReader modules. This is what ma
 word is sent as a quoted phrase with quotes/backslashes removed, severities/weaknesses/categories are whitelisted,
 program handles match `[a-z0-9._-]`, numbers are bounded integers. A fuzz test asserts the output grammar.
 
+## Native updater and Personal Library (v0.3.0)
+```
+ui/update ─> app.updater() ─> services/update_service  ─> providers/github ─> core/http (exact hosts) ─> transport
+                          └─> services/installer_service ─> services/backup_service ─> core/fs
+core/semver, core/sha256, core/archive (STORE-only ZIP reader), core/fs (device lfs + tree helpers) are pure.
+services/update_state: settings + install state JSON in the data dir (via fs, so tests use an in-memory fs).
+services/personal_service: favorites + history (personal.json). services/migration_service: schema.json.
+```
+- Code folder is replaced by two same-directory renames (`.new`, `.old`); data, staging and backups live in the data dir.
+- `release-manifest.json` is the contract between `scripts/release_tools.py` and `update_service` (see OTA_UPDATES.md).
+- The device-only pieces are `core/fs.device()`, `app.updater()`/`startup()`, `ui/update`, `ui/personal`, `main.lua`;
+  everything else is exercised off-device with an in-memory filesystem and a fake GitHub.
+
 ## Decisions
 | Decision | Reason |
 |---|---|

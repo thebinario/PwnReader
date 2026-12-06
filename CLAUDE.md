@@ -40,20 +40,29 @@ Namespaced `pwnreader/...` modules. Errors are `value, err` with `core/errors`.
   live-API checks (`scripts/live_contract_check.py`) are manual and opt-in.
 - Planned: v0.3.0 Personal Library, v0.4.0 Multi-provider, v0.5.0 Study Mode, v0.6.0 Native Updater, v1.0.0.
 
+## Native updater policy (v0.3.0+; docs/OTA_UPDATES.md)
+- The updater is part of the product: **every future version must stay compatible with it** (asset names, STORE ZIP,
+  `release-manifest.json` schema 1, `DATA_SCHEMA` rules). Contract changes need a manifest `schema` bump + migration path.
+- Never weaken: fixed repository, exact host allowlist, asset-name+URL selection, SHA-256 checks, archive limits and
+  name rules, no code from packages is ever loaded/run, confirmation before install, backup before swap, no silent installs.
+- The checksum is integrity only, not authentication; signing is planned (v0.6.0). Do not claim otherwise.
+- Personal data stays in the data directory, never inside the plugin folder.
+
 ## Testing
 `luajit tests/run.lua`, `python -m unittest discover -s tests/tools` (release tooling), or `python scripts/run_tests_lupa.py` (venv with `lupa`). Always report which tests ran.
 Manual Kindle checklist in `docs/TESTING.md`. Review procedure: run tests, mutation-check security tests,
 re-verify any KOReader API used against the source, update docs/CHANGELOG.
 
 ## State (2026-12-06)
-v0.1.0: approved by the owner on a physical Kindle (tag `v0.1.0`).
-v0.2.0 Report Explorer: implemented, 134 automated tests + live contract check passing, package
-`dist/PwnReader-v0.2.0.zip` built. **Approved by the owner on a physical Kindle.** v0.3.0 may start after the v0.2.0 release is published.
+v0.1.0 and v0.2.0: approved by the owner on a physical Kindle (tags `v0.1.0`, `v0.2.0`, published releases).
+v0.3.0 (Personal Library + Native Updater): implemented on `feature/native-updater`, automated tests passing (214 Lua +
+tooling), **not yet approved on a Kindle; do not tag `v0.3.0` before the owner's explicit approval.** The first real OTA
+test needs an owner-authorised pre-release (e.g. `v0.3.1-rc.1`).
 
 ## Next steps
-1. Owner runs the v0.2.0 checklist in `docs/TESTING.md` on the Kindle; fix findings.
-2. After approval: v0.3.0 Personal Library (favorites, history, quotas, annotations, stats).
-3. Later: images in EPUB (size limits).
+1. Owner installs `PwnReader-v0.3.0.zip` manually and runs the v0.3.0 checklist + OTA procedure in `docs/TESTING.md`.
+2. After approval: tag v0.3.0 (annotated); then v0.4.0 Multi-provider, v0.5.0 Study Mode, v0.6.0 Release signing, v1.0.0.
+3. Later: storage quotas, annotation integration, images in EPUB.
 
 ## Decisions
 See table in `docs/ARCHITECTURE.md` (own TLS verification, own ZIP writer, escape-all-HTML, no auth).

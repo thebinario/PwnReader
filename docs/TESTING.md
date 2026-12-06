@@ -29,9 +29,42 @@ Also verified outside the suite (v0.1.0): a generated EPUB passes Python `zipfil
 broken). Therefore no UI run inside real KOReader has been done for v0.2.0.
 Not executed here: the Linux-only `os.execute("test -d")` path of `tests/helpers/env.lua`, and `luacheck` (CI).
 
+### v0.3.0 (2026-12-06; Windows via lupa, plus GitHub Actions on Ubuntu for CI)
+Automated: updater (SemVer ordering incl. 0.9.0 < 0.10.0 and prerelease rules; SHA-256 NIST vectors and padding
+boundaries; hardened ZIP reader incl. ZIP Slip, absolute/backslash/hidden names, symlink mode, duplicates, compressed or
+encrypted entries, size lies, CRC errors, limits; GitHub provider incl. missing assets, look-alike names/URLs, drafts,
+pre-releases, 403/429/network/invalid JSON; download verification incl. wrong checksum/manifest/digest, truncated
+download, hostile packages, version/schema mismatch, low disk space; install/rollback incl. swap failure at each step,
+no mixing of old/new files, interrupted-install recovery, confirmation after restart; **personal data byte-identical
+after install and rollback between two versions**; UI flow with stubbed widgets). Personal Library (favorites,
+history, finished dates, bounds, corrupt files) and data-schema migration. Tooling tests: manifest, STORE zips,
+release-trio validation. Mutation checks: removing the SHA-256 comparison, the name check, the asset-URL checks, the
+STORE-only check, the unexpected-file check, the CRC check, the rename restore, the downgrade guard or the pre-install
+backup each makes the suite fail (11/11).
+Not executed: anything inside real KOReader (no emulator here), a real install on a Kindle, a real GitHub download of a
+published ZIP by the plugin (the pipeline publishes the files; the on-device client was tested against fakes).
+
 ## NOT verified (requires a Kindle)
 Everything touching real KOReader: plugin loading, menu placement, widgets, `ssl.https`/CA bundle discovery,
 `cert:extensions()/subject()` API used for the hostname check, Wi-Fi handling, opening EPUB in the reader.
+
+## Manual Kindle checklist: v0.3.0 (Personal Library + Native Updater; earlier lists must still pass)
+1. Install `PwnReader-v0.3.0.zip` manually. PwnReader > Settings shows Software Update and three toggles (defaults:
+   startup check off, pre-releases off, keep backup on).
+2. Favorites: open a report > Favorite; it appears in Favorites (also after restarting KOReader and with Wi-Fi off);
+   remove it by long-press.
+3. History: open a downloaded report; it appears in Reading History with a count; "Mark as read" shows `read`; downloaded
+   reports list shows count and size in its title.
+4. Existing downloads from v0.2.0 are still listed after installing 0.3.0 (same data directory).
+5. Software Update > Check for updates with Wi-Fi off: Wi-Fi prompt/offline error is readable, nothing crashes.
+6. With Wi-Fi on and no newer release: status "Up to date".
+## OTA test procedure (needs the owner to authorise a pre-release, e.g. `v0.3.1-rc.1`; never published automatically)
+a. Install 0.3.0 manually; favorite a report, download one, mark one as read (personal data to preserve).
+b. Owner publishes `v0.3.1-rc.1` (annotated tag; CI builds the release). Enable *Include pre-releases*.
+c. Check for updates > shows v0.3.1-rc.1, size and notes. Download update > "verified (SHA-256)". Install update > confirm.
+d. Restart KOReader. Software Update shows installed v0.3.1-rc.1; favorites, history, read mark, downloads unchanged.
+e. Restore previous version > confirm > restart: v0.3.0 again, data unchanged. Record device model, firmware, KOReader version.
+f. Optional negative checks: Wi-Fi off during download (readable error, plugin intact); airplane mode mid-install is not required.
 
 ## Manual Kindle checklist (v0.2.0 additions come first; the v0.1.0 list below must still pass)
 Record: Kindle model, firmware, jailbreak, KOReader version, PwnReader version.

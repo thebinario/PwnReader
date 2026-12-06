@@ -19,6 +19,8 @@
 5. Open the top menu → Tools → *More tools* → **PwnReader**.
 
 ## Update
+From v0.3.0 on: **PwnReader > Settings > Software Update** (see [OTA_UPDATES.md](OTA_UPDATES.md)). Manual update, also for
+versions older than 0.3.0:
 Delete the old `pwnreader.koplugin` folder, copy the new one, restart KOReader. Downloaded reports are kept
 (they live in KOReader's data directory under `pwnreader/`, not in the plugin folder).
 
