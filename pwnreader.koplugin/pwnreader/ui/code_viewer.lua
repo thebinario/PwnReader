@@ -67,12 +67,15 @@ function CodeViewer.open(app, report, blocks, index, state)
         end },
         { text = _("Close"), callback = function() UIManager:close(viewer) end },
     }
-    viewer = TextViewer:new{
-        title = title,
-        text = text,
-        text_type = "code",
-        buttons_table = { nav, actions },
-    }
+    local params = { title = title, text = text, text_type = "code", buttons_table = { nav, actions } }
+    -- Monochrome emphasis through TextViewer's HTML mode; any failure falls back to the plain text view.
+    local html = app.code:viewHtml(block, { original = state.original, width = CodeViewer.columns() })
+    if html then
+        local ok, w = pcall(TextViewer.new, TextViewer, {
+            title = title, text = html, text_format = "html", text_type = "code", buttons_table = { nav, actions } })
+        if ok then viewer = w end
+    end
+    viewer = viewer or TextViewer:new(params)
     UIManager:show(viewer)
 end
 

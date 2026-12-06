@@ -8,6 +8,7 @@ local Json = require("pwnreader/core/json")
 local Storage = require("pwnreader/core/storage")
 local CodeBlocks = require("pwnreader/domain/code_blocks")
 local Format = require("pwnreader/domain/code_format")
+local Highlight = require("pwnreader/domain/syntax_highlight")
 local K = Errors.KIND
 
 local Service = {}
@@ -143,12 +144,31 @@ function Service:view(block, opts)
     local text = block.text
     if not opts.original then
         if block.lang == "json" and prefs.code_json ~= false then text = Format.prettyJson(text) or text
-        elseif block.lang == "http" and prefs.code_http ~= false then text = (Format.http(text, prefs.code_json ~= false)) end
+        elseif block.lang == "http" and prefs.code_http ~= false then text = (Format.http(text, prefs.code_json ~= false))
+        elseif (block.lang == "xml" or block.lang == "html") and prefs.code_json ~= false then text = Format.xml(text) or text end
     end
     local rendered = Format.render(text, { numbers = prefs.code_numbers ~= false, wrap = prefs.code_wrap ~= false,
         width = opts.width or 38 })
     local pretty = (not opts.original) and text ~= block.text
     return rendered.text, { lines = rendered.original_lines, reformatted = pretty }
+end
+
+-- The same view as HTML with monochrome emphasis (bold keywords, grey italic comments) for TextViewer's html
+-- mode, or nil when highlighting is off / unsupported for the language (callers then use `view`).
+function Service:viewHtml(block, opts)
+    opts = opts or {}
+    local prefs = self.prefs and self.prefs:get() or {}
+    local segmenter = prefs.code_highlight ~= false and Highlight.segmenter(block.lang) or nil
+    if not segmenter then return nil end
+    local text = block.text
+    if not opts.original then
+        if block.lang == "json" and prefs.code_json ~= false then text = Format.prettyJson(text) or text
+        elseif block.lang == "http" and prefs.code_http ~= false then text = (Format.http(text, prefs.code_json ~= false))
+        elseif (block.lang == "xml" or block.lang == "html") and prefs.code_json ~= false then text = Format.xml(text) or text end
+    end
+    local rendered = Format.render(text, { numbers = prefs.code_numbers ~= false, wrap = prefs.code_wrap ~= false,
+        width = opts.width or 38, segmenter = segmenter })
+    return Highlight.toHtml(rendered.rows, prefs.code_numbers ~= false and rendered.gutter or 0)
 end
 
 -- Writes the ORIGINAL text to <data>/pwnreader/code-<id>-<n>.<ext>. Names are built from validated parts only.

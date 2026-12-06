@@ -60,6 +60,7 @@ describe("Smart Code Reader end to end (stubbed KOReader widgets)", function()
     it("the Code Viewer shows numbered, wrapped, formatted text and navigates between blocks", function()
         stubs.install()
         local app = newApp()
+        assert(app.prefs:set("code_highlight", false))
         ReportDetails.show(plugin, app, report, {})
         local details = stubs.last("textviewer")
         local second = details.buttons_table[2]
@@ -78,6 +79,29 @@ describe("Smart Code Reader end to end (stubbed KOReader widgets)", function()
         contains(orig.text, '{"id":1,"q":"%27 OR 1=1--"}', "original view shows the untouched payload")
         stubs.last("textviewer").buttons_table[1][2].callback()
         contains(stubs.last("textviewer").title, "2/3")
+    end)
+
+    it("with emphasis on, the viewer uses HTML mode with bold keywords and falls back to text when it cannot", function()
+        stubs.install()
+        local app = newApp()
+        eq(app.prefs:get().code_highlight, false, "opt-in")
+        assert(app.prefs:set("code_highlight", true))
+        ReportDetails.show(plugin, app, report, {})
+        local d = stubs.last("textviewer").buttons_table[2]
+        d[#d - 1].callback()
+        local v = stubs.last("textviewer")
+        eq(v.text_format, "html"); eq(v.text_type, "code")
+        contains(v.text, "<b>POST</b>"); contains(v.text, "<pre"); eq(v.text:find("<script", 1, true), nil)
+        -- turning it off gives the plain text view
+        assert(app.prefs:set("code_highlight", false))
+        local report2 = { id = "7003", provider = "hackerone", title = "t", content = POC }
+        ReportDetails.show(plugin, app, report2, {})
+        local d2 = stubs.last("textviewer").buttons_table[2]
+        d2[#d2 - 1].callback()
+        eq(stubs.last("textviewer").text_format, nil)
+        -- a language without a tokenizer (plain text) never uses HTML mode
+        assert(app.prefs:set("code_highlight", true))
+        eq(app.code:viewHtml({ lang = "text", text = "x" }), nil)
     end)
 
     it("exports the original text to a safe local file", function()

@@ -87,6 +87,87 @@ function F.http(text, pretty_json)
     return shown, parts
 end
 
+-- XML/HTML re-indent for display. Only whitespace between tags changes (tags, attributes and text are copied
+-- as they are); returns nil unless the markup is balanced, small and shallow, so anything odd is shown as is.
+-- HTML void elements (br, img, ...) are handled; raw-text elements (script/style/pre) make it give up.
+F.MAX_XML_BYTES = 200 * 1024
+local VOID = { br = true, hr = true, img = true, input = true, meta = true, link = true, area = true, base = true,
+    col = true, embed = true, param = true, source = true, track = true, wbr = true }
+function F.xml(text, indent)
+    if type(text) ~= "string" or #text > F.MAX_XML_BYTES or not text:match("^%s*<") then return nil end
+    indent = indent or "  "
+    local tokens, pos, len = {}, 1, #text
+    while pos <= len do
+        local lt = text:find("<", pos, true)
+        if not lt then
+            local tail = text:sub(pos)
+            if tail:match("%S") then tokens[#tokens + 1] = { kind = "text", s = (tail:gsub("^%s+", ""):gsub("%s+$", "")) } end
+            break
+        end
+        if lt > pos then
+            local between = text:sub(pos, lt - 1)
+            if between:match("%S") then tokens[#tokens + 1] = { kind = "text", s = (between:gsub("^%s+", ""):gsub("%s+$", "")) } end
+        end
+        local e
+        if text:sub(lt, lt + 3) == "<!--" then
+            local _, ce = text:find("-->", lt + 4, true); if not ce then return nil end
+            tokens[#tokens + 1] = { kind = "other", s = text:sub(lt, ce) }; pos = ce + 1
+        elseif text:sub(lt, lt + 8) == "<![CDATA[" then
+            local _, ce = text:find("]]>", lt + 9, true); if not ce then return nil end
+            tokens[#tokens + 1] = { kind = "other", s = text:sub(lt, ce) }; pos = ce + 1
+        else
+            local j, quote = lt + 1, nil
+            while j <= len do
+                local c = text:sub(j, j)
+                if quote then if c == quote then quote = nil end
+                elseif c == '"' or c == "'" then quote = c
+                elseif c == ">" then break end
+                j = j + 1
+            end
+            if j > len then return nil end
+            e = j
+            local tag = text:sub(lt, e)
+            local name = tag:match("^</?([%a][%w:%-%.]*)")
+            if tag:match("^<[!?]") then tokens[#tokens + 1] = { kind = "other", s = tag }
+            elseif not name then return nil
+            elseif tag:sub(1, 2) == "</" then tokens[#tokens + 1] = { kind = "close", s = tag, name = name:lower() }
+            elseif tag:sub(-2) == "/>" or VOID[name:lower()] then tokens[#tokens + 1] = { kind = "other", s = tag }
+            else
+                local lname = name:lower()
+                if lname == "script" or lname == "style" or lname == "pre" or lname == "textarea" then return nil end
+                tokens[#tokens + 1] = { kind = "open", s = tag, name = lname }
+            end
+            pos = e + 1
+        end
+        if #tokens > 20000 then return nil end
+    end
+    local out, stack = {}, {}
+    local i = 1
+    while i <= #tokens do
+        local t = tokens[i]
+        local pad = indent:rep(#stack)
+        if t.kind == "open" then
+            local nxt, nxt2 = tokens[i + 1], tokens[i + 2]
+            if nxt and nxt.kind == "text" and nxt2 and nxt2.kind == "close" and nxt2.name == t.name then
+                out[#out + 1] = pad .. t.s .. nxt.s .. nxt2.s; i = i + 3
+            else
+                out[#out + 1] = pad .. t.s
+                stack[#stack + 1] = t.name
+                if #stack > F.MAX_DEPTH then return nil end
+                i = i + 1
+            end
+        elseif t.kind == "close" then
+            if stack[#stack] ~= t.name then return nil end
+            stack[#stack] = nil
+            out[#out + 1] = indent:rep(#stack) .. t.s; i = i + 1
+        else
+            out[#out + 1] = pad .. t.s; i = i + 1
+        end
+    end
+    if #stack ~= 0 then return nil end
+    return table.concat(out, "\n")
+end
+
 local UTF8_CHAR = "[%z\1-\127\194-\244][\128-\191]*"
 
 -- Split a line into chunks of at most `width` characters (UTF-8 aware).
@@ -116,11 +197,40 @@ function F.render(text, opts)
     local gutter = opts.numbers and (#tostring(#src) + 2) or 0
     local avail = width - gutter
     local rows = {}
+    local segmenter = opts.segmenter
     for idx, line in ipairs(src) do
         line = line:gsub("\t", tab)
-        local pieces = opts.wrap and #line > avail and chunks(line, math.max(avail - #F.WRAP_MARK, 8)) or { line }
-        for p, piece in ipairs(pieces) do
-            rows[#rows + 1] = { n = p == 1 and idx or nil, text = (p > 1 and F.WRAP_MARK or "") .. piece }
+        local piece_len = math.max(avail - #F.WRAP_MARK, 8)
+        local needs_wrap = opts.wrap and #line > avail
+        if not segmenter and not needs_wrap then
+            rows[#rows + 1] = { n = idx, text = line }
+        elseif not segmenter then
+            for p, piece in ipairs(chunks(line, piece_len)) do
+                rows[#rows + 1] = { n = p == 1 and idx or nil, text = (p > 1 and F.WRAP_MARK or "") .. piece }
+            end
+        else
+            -- styled: split the line's segments across rows of at most piece_len characters (first row: avail)
+            local cur, count, limit, first = {}, 0, needs_wrap and piece_len or math.huge, true
+            local function flush()
+                local text, segs = {}, {}
+                if not first then segs[1] = { text = F.WRAP_MARK }; text[1] = F.WRAP_MARK end
+                for _, s in ipairs(cur) do text[#text + 1] = s.text; segs[#segs + 1] = s end
+                rows[#rows + 1] = { n = first and idx or nil, text = table.concat(text), segs = segs }
+                cur, count, first, limit = {}, 0, false, piece_len
+            end
+            for _, seg in ipairs(segmenter(line)) do
+                local part = {}
+                for ch in seg.text:gmatch(UTF8_CHAR) do
+                    if count >= limit then
+                        if #part > 0 then cur[#cur + 1] = { text = table.concat(part), cls = seg.cls }; part = {} end
+                        flush()
+                    end
+                    part[#part + 1] = ch
+                    count = count + 1
+                end
+                if #part > 0 then cur[#cur + 1] = { text = table.concat(part), cls = seg.cls } end
+            end
+            flush()
         end
     end
     local out = {}
@@ -131,7 +241,7 @@ function F.render(text, opts)
             out[#out + 1] = r.text
         end
     end
-    return { rows = rows, text = table.concat(out, "\n"), original_lines = #src }
+    return { rows = rows, text = table.concat(out, "\n"), original_lines = #src, gutter = gutter }
 end
 
 return F

@@ -15,6 +15,43 @@ local function fenceOpen(line)
     if fence and #indent <= 3 then return fence, info end
 end
 
+local function isBlank(l) return l:match("^%s*$") ~= nil end
+local function isIndented(l) return l:sub(1, 4) == "    " or l:sub(1, 1) == "\t" end
+local function isListLine(l) return l:match("^%s*[%-%*%+]%s") ~= nil or l:match("^%s*%d+[%.%)]%s") ~= nil end
+
+-- Indented (4 spaces / tab) code block starting at lines[i], CommonMark-style but conservative: it must follow
+-- a blank line (or the start of the text), and the previous non-blank line must be an unindented non-list line,
+-- so list continuations and nested lists are never mistaken for code. Returns next_index, text_lines or nil.
+function CodeBlocks.indentedAt(lines, i)
+    local l = lines[i]:gsub("\r$", "")
+    if isBlank(l) or not isIndented(l) then return nil end
+    if i > 1 then
+        if not isBlank((lines[i - 1]:gsub("\r$", ""))) then return nil end
+        local k = i - 1
+        while k >= 1 and isBlank((lines[k]:gsub("\r$", ""))) do k = k - 1 end
+        if k >= 1 then
+            local prev = lines[k]:gsub("\r$", "")
+            if isIndented(prev) or prev:match("^%s") or isListLine(prev) then return nil end
+        end
+    end
+    local j, last = i, i
+    local out = {}
+    while j <= #lines do
+        local cur = lines[j]:gsub("\r$", "")
+        if isBlank(cur) then
+            j = j + 1
+        elseif isIndented(cur) then
+            for x = last + 1, j - 1 do out[#out + 1] = "" end
+            out[#out + 1] = (cur:gsub("^    ", ""):gsub("^\t", ""))
+            last = j
+            j = j + 1
+        else
+            break
+        end
+    end
+    return last + 1, out
+end
+
 -- Returns an array of { index, declared, lang, lang_source, text, first_line, line_count, truncated }.
 -- first_line is the 1-based line of the first code line inside the report Markdown.
 function CodeBlocks.extract(markdown)
@@ -48,7 +85,19 @@ function CodeBlocks.extract(markdown)
             }
             i = j + 1
         else
-            i = i + 1
+            local nxt, buf = CodeBlocks.indentedAt(lines, i)
+            if nxt then
+                local text = table.concat(buf, "\n")
+                if #text <= CodeBlocks.MAX_BLOCK_BYTES then
+                    total = total + #text
+                    local lang, source = Detector.detect(nil, text)
+                    blocks[#blocks + 1] = { index = #blocks + 1, lang = lang, lang_source = source, text = text,
+                        first_line = i, line_count = #buf, indented = true }
+                end
+                i = nxt
+            else
+                i = i + 1
+            end
         end
     end
     return blocks

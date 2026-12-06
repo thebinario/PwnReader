@@ -113,6 +113,16 @@ local function listMarker(line)
 end
 
 local render
+local CodeBlocks = require("pwnreader/domain/code_blocks")
+
+-- One code block as XHTML: the classic <pre><code>, or (Smart Code Reader) a language label plus a tagged <pre>.
+local function codeHtml(info, code, count)
+    if not M._smart_code then return "<pre><code>" .. escape(code) .. "</code></pre>" end
+    local lang = require("pwnreader/domain/language_detector").detect(info, code)
+    local label = require("pwnreader/services/code_block_service").label(lang)
+    return '<p class="codelabel">' .. escape(label:upper()) .. " &#183; " .. count .. (count == 1 and " line" or " lines")
+        .. "</p>" .. '<pre class="code lang-' .. lang .. '"><code>' .. escape(code) .. "</code></pre>"
+end
 
 local function renderBlocks(lines)
     local out = {}
@@ -133,18 +143,12 @@ local function renderBlocks(lines)
                 i = i + 1
             end
             i = i + 1 -- closing fence (or EOF)
-            local code = table.concat(buf, "\n")
-            if M._smart_code then
-                local Detector = require("pwnreader/domain/language_detector")
-                local lang = Detector.detect(info, code)
-                local label = require("pwnreader/services/code_block_service").label(lang)
-                local count = #buf
-                out[#out + 1] = '<p class="codelabel">' .. escape(label:upper()) .. " &#183; " .. count
-                    .. (count == 1 and " line" or " lines") .. "</p>"
-                    .. '<pre class="code lang-' .. lang .. '"><code>' .. escape(code) .. "</code></pre>"
-            else
-                out[#out + 1] = "<pre><code>" .. escape(code) .. "</code></pre>"
-            end
+            out[#out + 1] = codeHtml(info, table.concat(buf, "\n"), #buf)
+
+        elseif line:match("^    %S") and CodeBlocks.indentedAt(lines, i) then
+            local nxt, buf = CodeBlocks.indentedAt(lines, i)
+            out[#out + 1] = codeHtml("", table.concat(buf, "\n"), #buf)
+            i = nxt
 
         elseif line:match("^%s*#+%s") then
             local hashes, title = line:match("^%s*(#+)%s+(.-)%s*#*%s*$")

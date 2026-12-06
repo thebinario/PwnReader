@@ -203,9 +203,10 @@ function PwnReader:addToMainMenu(menu_items)
                         text = _("Code & Technical Content"),
                         sub_item_table = {
                             codeSetting(_("Smart code formatting in new downloads"), "smart_code"),
+                            codeSetting(_("Emphasise keywords and comments (bold/italic)"), "code_highlight"),
                             codeSetting(_("Show line numbers"), "code_numbers"),
                             codeSetting(_("Wrap long lines"), "code_wrap"),
-                            codeSetting(_("Format JSON (view only)"), "code_json"),
+                            codeSetting(_("Format JSON and XML (view only)"), "code_json"),
                             codeSetting(_("Format HTTP bodies (view only)"), "code_http"),
                         },
                     },

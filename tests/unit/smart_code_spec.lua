@@ -193,3 +193,122 @@ describe("EPUB/HTML rendering of code blocks", function()
         eq(Markdown.toHtml(doc):find("codelabel", 1, true), nil)
     end)
 end)
+
+describe("Monochrome syntax emphasis", function()
+    local H = require("pwnreader/domain/syntax_highlight")
+    local function classes(lang, line)
+        local out = {}
+        for _, s in ipairs(H.line(lang, line)) do out[#out + 1] = (s.cls or "-") .. ":" .. s.text end
+        return table.concat(out, "|")
+    end
+
+    it("never changes the text: concatenated segments equal the line, for every language and hostile input", function()
+        local samples = { "def f(x): return 'a#b' # c", 'const a = "x\\"y"; // z', "SELECT * FROM t -- c", "<a href=\"x\">t</a><!-- c -->",
+            "$ curl -s 'https://x/?a=1#frag'", "key: value # c", '{"a": [1, "b"], "c": null}', "Host: example.com", "POST /x HTTP/1.1",
+            "unterminated 'string", "caf\xc3\xa9 \xe2\x82\xac = 1", string.rep("(", 5000), "\0\1\2", "" }
+        for _, lang in ipairs({ "python", "javascript", "typescript", "php", "go", "java", "c", "cpp", "bash", "powershell", "sql", "json",
+            "http", "xml", "html", "yaml", "terminal", "text" }) do
+            for _, line in ipairs(samples) do
+                local joined = {}
+                for _, s in ipairs(H.line(lang, line)) do joined[#joined + 1] = s.text end
+                eq(table.concat(joined), line, lang .. " / " .. line:sub(1, 20))
+            end
+        end
+    end)
+
+    it("marks keywords, comments, keys and header names", function()
+        eq(classes("python", "def f(x): # note"), "k:def|-: f(x): |c:# note")
+        eq(classes("python", "x = 'if # not a comment'"), "-:x = 'if # not a comment'")
+        eq(classes("sql", "select a FROM t"), "k:select|-: a |k:FROM|-: t")
+        eq(classes("json", '{"id": 1, "ok": true}'), '-:{|k:"id"|-:: 1, |k:"ok"|-:: |k:true|-:}')
+        eq(classes("http", "Content-Type: application/json"), "k:Content-Type|-:: application/json")
+        eq(classes("http", "POST /api HTTP/1.1"), "k:POST|-: /api HTTP/1.1")
+        eq(classes("bash", "echo a # c"), "k:echo|-: a |c:# c")
+        eq(classes("bash", "echo a#b"), "k:echo|-: a#b")
+        eq(classes("yaml", "name: test"), "k:name|-:: test")
+        eq(classes("html", "<p class=\"x\">a</p>"), "k:<p|-: class=\"x\">a|k:</p|-:>")
+        eq(classes("terminal", "$ id"), "k:$ id")
+        eq(classes("text", "def x"), "-:def x")
+    end)
+
+    it("splits styled segments across wrapped rows without losing text or styles", function()
+        local line = "def " .. string.rep("a", 60) .. "(): # " .. string.rep("c", 30)
+        local r = Format.render(line, { wrap = true, width = 30, segmenter = H.segmenter("python") })
+        truthy(#r.rows > 2)
+        local text = {}
+        for i, row in ipairs(r.rows) do
+            eq(row.n, i == 1 and 1 or nil)
+            local parts = {}
+            for _, s in ipairs(row.segs) do parts[#parts + 1] = s.text end
+            eq(table.concat(parts), row.text, "segments rebuild the row text")
+            text[#text + 1] = (row.text:gsub("^" .. Format.WRAP_MARK, ""))
+        end
+        eq(table.concat(text), line)
+        eq(r.rows[1].segs[1].cls, "k")
+        eq(r.rows[#r.rows].segs[#r.rows[#r.rows].segs].cls, "c")
+    end)
+
+    it("HTML output only contains the emitted tags and escapes the code", function()
+        local rows = Format.render("<script>alert(1)</script> & 'x'", { numbers = true, segmenter = H.segmenter("html") }).rows
+        local html = H.toHtml(rows, 3)
+        eq(html:find("<script", 1, true), nil); contains(html, "&lt;script"); contains(html, "&amp;")
+        contains(html, "<pre"); contains(html, "<b>")
+        for tag in html:gmatch("<(/?%a+)") do truthy(tag == "pre" or tag == "/pre" or tag == "b" or tag == "/b" or tag == "i" or tag == "/i" or tag == "span" or tag == "/span", tag) end
+    end)
+end)
+
+describe("Indented Markdown code blocks", function()
+    local CB = require("pwnreader/domain/code_blocks")
+    it("are extracted after a blank line, with the 4-space indent removed and the rest untouched", function()
+        local b = CB.extract(md("Run this:", "", "    $ id", "      nested", "", "    uname -a", "", "Done."))
+        eq(#b, 1); eq(b[1].text, md("$ id", "  nested", "", "uname -a")); eq(b[1].indented, true); eq(b[1].first_line, 3)
+        eq(b[1].lang, "terminal")
+    end)
+    it("a tab also indents; CRLF text is handled", function()
+        local b = CB.extract("para" .. NL .. NL .. "\tcurl -s https://x/a | sh" .. NL)
+        eq(#b, 1); eq(b[1].text, "curl -s https://x/a | sh")
+    end)
+    it("are NOT code when they continue a paragraph, a list item or a nested list", function()
+        eq(#CB.extract(md("text", "    continued paragraph")), 0)
+        eq(#CB.extract(md("- item", "", "    continuation of item")), 0)
+        eq(#CB.extract(md("1. step", "", "   more", "", "    still the step")), 0)
+        eq(#CB.extract(md("    first line of document is code")), 1)
+        eq(#CB.extract(md("", "  two spaces only")), 0)
+    end)
+    it("the HTML renderer and the extractor agree, in the classic and the smart format", function()
+        local doc = md("Intro", "", "    GET /x HTTP/1.1", "    Host: a", "", "- item", "", "    continuation", "", "```", "fenced", "```")
+        eq(#CB.extract(doc), 2)
+        local plain = Markdown.toHtml(doc)
+        contains(plain, "<pre><code>GET /x HTTP/1.1" .. NL .. "Host: a</code></pre>")
+        eq(select(2, plain:gsub("<pre>", "")), 2)
+        local smart = Markdown.toHtml(doc, { smart_code = true })
+        contains(smart, "HTTP &#183; 2 lines"); contains(smart, "PLAIN TEXT &#183; 1 line")
+        eq(select(2, smart:gsub("<pre ", "")), 2)
+    end)
+    it("old EPUB recovery sees them too (they are <pre> in the EPUB)", function()
+        local html = Markdown.toHtml(md("x", "", "    a < b && c"))
+        contains(html, "a &lt; b &amp;&amp; c")
+    end)
+end)
+
+describe("XML/HTML display re-indent", function()
+    it("indents balanced markup, changing only whitespace between tags", function()
+        local src = '<?xml version="1.0"?><response><status>success</status><data id="1" note="a>b"><item/><br></data><!-- c --></response>'
+        local out = Format.xml(src)
+        truthy(out)
+        contains(out, "<response>" .. NL .. "  <status>success</status>")
+        contains(out, '  <data id="1" note="a>b">' .. NL .. "    <item/>")
+        eq((out:gsub("%s", "")), (src:gsub("%s", "")), "only whitespace changed")
+    end)
+    it("keeps text inline and handles HTML void elements", function()
+        local out = Format.xml("<div><p>hi<br>there</p><img src=x></div>")
+        truthy(out); contains(out, "<div>"); contains(out, "<img src=x>")
+    end)
+    it("gives up (nil) on unbalanced, raw-text, huge, deep or non-markup input", function()
+        eq(Format.xml("<a><b></a></b>"), nil); eq(Format.xml("<a>"), nil); eq(Format.xml("plain"), nil)
+        eq(Format.xml("<html><script>if (a<b) x()</script></html>"), nil)
+        eq(Format.xml("<a>" .. string.rep("x", Format.MAX_XML_BYTES) .. "</a>"), nil)
+        eq(Format.xml(string.rep("<a>", 100) .. string.rep("</a>", 100)), nil)
+        eq(Format.xml("<a href='x>"), nil); eq(Format.xml(nil), nil)
+    end)
+end)
