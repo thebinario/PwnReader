@@ -16,6 +16,15 @@ function ReportService:latest(cursor)
     return self.provider:getLatestReports({ cursor = cursor })
 end
 
+-- Server-side search: all filters and ordering are evaluated by the provider's index.
+function ReportService:search(spec, cursor)
+    return self.provider:searchReports(spec, { cursor = cursor })
+end
+
+function ReportService:lookupProgram(handle)
+    return self.provider:lookupProgram(handle)
+end
+
 function ReportService:details(id)
     return self.provider:getReport(id)
 end

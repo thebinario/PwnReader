@@ -1,7 +1,7 @@
 -- Static configuration and constants. Nothing here touches the filesystem or network.
 
 -- Single source of truth for the plugin version (scripts/bump-version.sh updates it and _meta.lua).
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 
 return {
     NAME = "PwnReader",
@@ -16,8 +16,12 @@ return {
         GRAPHQL_URL = "https://hackerone.com/graphql",
         REPORT_URL = "https://hackerone.com/reports/%s.json",
         PAGE_SIZE = 25,
-        -- HackerOne's search index refuses to page beyond 10000 results.
+        -- `total_count` saturates at this value (the real count is then unknown).
         MAX_RESULTS = 10000,
+        -- Anonymous search serves only the first 50 results of any query (hasNextPage turns false
+        -- there; verified 2026-12-06). Used for the on-screen explanation, not to override the server.
+        PUBLIC_WINDOW = 50,
+        MAX_LOADED = 500,
     },
 
     HTTP = {

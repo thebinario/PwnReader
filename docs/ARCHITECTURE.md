@@ -8,11 +8,11 @@ pwnreader.koplugin/
     config.lua                        constants (version, hosts, limits)
     app.lua                           composition root (device only)
     core/    errors json http transport storage zip
-    domain/  report                   normalized model
+    domain/  report query taxonomy     normalized model, validated search spec, weakness taxonomy
     providers/ provider hackerone
     services/  report_service library_service
     exporters/ markdown html epub
-    ui/      common reports report_details library
+    ui/      common picker filters results report_details library
 tests/{unit,integration,fixtures,helpers}
 ```
 Deviation from the initial sketch: everything except `main.lua`/`_meta.lua` is under a `pwnreader/` namespace,
@@ -34,6 +34,13 @@ Only `core/transport`, `app` and `ui/*` import KOReader modules. This is what ma
    -> `index.json` updated atomically.
 4. **Read**: `ReaderUI:showReader(path)` (or `switchDocument` inside a reader).
 
+## Report Explorer (v0.2.0)
+`ui/results` (list) -> `ui/filters` (editor) -> `ReportService:search(spec, cursor)` -> `HackerOne:searchReports`
+-> `domain/query.toLucene(spec)` -> one GraphQL request. No filtering or sorting happens on the device.
+`domain/query` is the only place that turns user input into query text: keywords are split into words and each
+word is sent as a quoted phrase with quotes/backslashes removed, severities/weaknesses/categories are whitelisted,
+program handles match `[a-z0-9._-]`, numbers are bounded integers. A fuzz test asserts the output grammar.
+
 ## Decisions
 | Decision | Reason |
 |---|---|
@@ -44,6 +51,11 @@ Only `core/transport`, `app` and `ui/*` import KOReader modules. This is what ma
 | Images become links in v0.1.0 | Needs per-image size limits and an e-ink budget; deferred. |
 | Blocking requests with timeouts and a "Loading" message | Same model as QuickRSS; keeps code small. Not cancellable (known limitation). |
 | Index stored as JSON with atomic writes; paths derived from numeric id | Corruption keeps a `.corrupt` copy; forged index entries cannot cause path traversal. |
+| Filters via Lucene `query_string`, evaluated by HackerOne | Exact counts, correct ordering, no partial local filtering; verified live (docs/REFERENCES.md). |
+| `disclosed:true` scope instead of `substate: resolved` | Covers every public disclosure; v0.1.0 hid informative/duplicate/N-A ones. Changes what "Latest Reports" lists. |
+| Honour `hasNextPage` (50-result public window) and say so | Following cursors the server marks as final would exploit a quirk of an undocumented API; instead the UI states the limit and offers narrowing filters (incl. year). |
+| Static, verified taxonomy | HackerOne has no endpoint to list weaknesses; names were verified live, unknown names are rejected (also an injection barrier). May go stale: an unknown name just yields an empty result. |
+| UI modules required lazily from `main.lua` | Keeps KOReader start-up cost and failure surface at v0.1.0 level. |
 | Statuses read/favorite are not part of v0.1.0 | Belong to the personal-library milestone; not shown in UI until real. |
 
 ## Security controls (implemented)
@@ -52,6 +64,12 @@ https only; host allowlist incl. redirects; no userinfo/odd ports in URLs; respo
 numeric report-id validation; strict GraphQL cursor charset (no query injection); JSON validated before use,
 unknown severities dropped, control characters stripped; HTML escaped, only http(s) hrefs; atomic writes;
 path traversal checks; signed attachment URLs never stored.
+
+## Performance and memory (v0.2.0 review)
+At most 50 report rows (about 300 bytes each) are held per results screen; each screen costs 1-2 requests
+of at most 2 MB, with timeouts and size limits; filter pickers are static in-memory lists (66 + 11 + 5 rows).
+The list is rebuilt with `switchItemTable` only when data or selection changes (no polling, no animation).
+Not measured on a device (see docs/TESTING.md).
 
 ## Known risks
 - Undocumented HackerOne endpoints can change or add bot protection (a challenge page is reported as

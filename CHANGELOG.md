@@ -5,7 +5,38 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-06 (MVP, pending physical-device validation)
+## [0.2.0] - 2026-12-06 (Report Explorer, pending physical-device approval)
+
+### Added
+- **Search Reports**: keyword search over all publicly disclosed HackerOne reports (all words must match).
+- **Filter editor** (tap the first row of any results list): keywords, severity, vulnerability category,
+  weakness (CWE) selection, program, reward range, disclosure year and sort order. Different filters are
+  AND-ed, several choices inside one filter are OR-ed.
+- **Vulnerability Types**, **Top Bounties** and **Reports by Program** menu entries (program handles are
+  verified against HackerOne before use).
+- Sorting by newest, oldest or highest bounty.
+- Honest result accounting: exact result counts, "10,000+" when HackerOne's count saturates, and an explicit
+  note when HackerOne's public search stops paging after 50 results.
+- `domain/query.lua` (validated search spec -> Lucene query), `domain/taxonomy.lua` (66 weakness names verified
+  against the live index, grouped in 11 categories), `ui/results.lua`, `ui/filters.lua`, `ui/picker.lua`.
+- `scripts/live_contract_check.py`: sends plugin-built queries to HackerOne and verifies each filter and the sort.
+- 39 new automated tests (134 total), including a keyword/GraphQL injection fuzz test.
+
+### Changed
+- All filters and sorting are evaluated by HackerOne's search index (server-side), so counts describe the whole
+  public base, not just downloaded rows.
+- **Scope:** Latest Reports and every search now cover *all publicly disclosed* reports (`disclosed:true`).
+  v0.1.0 used `substate: resolved`, which hid informative/duplicate/not-applicable disclosures.
+- Page size 25. Release asset is now named `PwnReader-v<version>.zip`.
+- `ui/reports.lua` was generalised and renamed `ui/results.lua`.
+
+### Notes
+- HackerOne's anonymous search serves at most the first 50 results of a query and signals the end with
+  `hasNextPage: false`. PwnReader honours that signal and tells the user; use filters (e.g. year, program,
+  severity) to reach other results.
+- HackerOne exposes weakness *names* (CWE classes), not numeric CWE ids, so the CWE filter matches by name.
+
+## [0.1.0] - 2026-12-06 (MVP; installed, tested and approved on a physical Kindle by the project owner)
 
 ### Added
 - KOReader plugin skeleton and **PwnReader** menu entry (Latest Reports, Downloaded Reports, About).

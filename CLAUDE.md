@@ -23,7 +23,8 @@ and HackerOne-Disclosed-Reports (taxonomy), awesome-koreader (discovery). Detail
 Local clones: `D:/workspace/pwnreader-refs/` (outside the repo).
 
 ## Architecture (see docs/ARCHITECTURE.md)
-`ui -> services -> providers -> core/http -> injected transport`; `domain` + `exporters` pure.
+`ui -> services -> providers -> core/http -> injected transport`; `domain` (incl. `query`, `taxonomy`) + `exporters` pure.
+All search filters/sorting are evaluated by HackerOne via Lucene `query_string` built only by `domain/query.lua`.
 Namespaced `pwnreader/...` modules. Errors are `value, err` with `core/errors`.
 
 ## Testing
@@ -32,13 +33,14 @@ Manual Kindle checklist in `docs/TESTING.md`. Review procedure: run tests, mutat
 re-verify any KOReader API used against the source, update docs/CHANGELOG.
 
 ## State (2026-12-06)
-v0.1.0 MVP code complete, 95 automated tests passing, package built (`scripts/package.py`).
-**Not validated on a physical Kindle.**
+v0.1.0: approved by the owner on a physical Kindle (tag `v0.1.0`).
+v0.2.0 Report Explorer: implemented, 134 automated tests + live contract check passing, package
+`dist/PwnReader-v0.2.0.zip` built. **Awaiting the owner's approval on the Kindle. Do NOT start v0.3.0 before that.**
 
 ## Next steps
-1. Run the Kindle checklist; fix findings (esp. TLS/CA bundle, hostname check, menu placement).
-2. v0.1.x: images in EPUB (size limits), optional settings screen.
-3. v0.2.0: search/filters/sorting (see h1grep query building).
+1. Owner runs the v0.2.0 checklist in `docs/TESTING.md` on the Kindle; fix findings.
+2. After approval: v0.3.0 Personal Library (favorites, history, quotas, annotations, stats).
+3. Later: images in EPUB (size limits).
 
 ## Decisions
 See table in `docs/ARCHITECTURE.md` (own TLS verification, own ZIP writer, escape-all-HTML, no auth).
@@ -46,6 +48,8 @@ License: MIT (chosen by the assistant as a default; owner may change).
 
 ## Known problems
 - Hostname verification relies on LuaSec cert API not exercised on a device.
-- Requests are not cancellable. Images/attachments/comments not available in v0.1.0.
+- Requests are not cancellable. Images/attachments/comments not available.
+- HackerOne public search serves max 50 results per query (we honour `hasNextPage`); counts cap at 10,000.
+- Taxonomy is static (verified 2026-12-06) and can go stale; no emulator was available to run KOReader UI.
 - HackerOne endpoints are undocumented and may change or add bot protection.
 - `os.execute`-based fs helper in tests/helpers/env.lua and luacheck are unexercised here (CI only).

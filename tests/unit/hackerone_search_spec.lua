@@ -1,0 +1,73 @@
+local env = require("helpers.env")
+local Json = require("helpers.json")
+local HackerOne = require("pwnreader/providers/hackerone")
+local Http = require("pwnreader/core/http")
+local Query = require("pwnreader/domain/query")
+
+local function provider(handler)
+    local calls = {}
+    local http = Http.new({ transport = function(req) calls[#calls + 1] = req; return handler(req) end, sleep = function() end })
+    return HackerOne.new(http), calls
+end
+local function ok(body) return { status = 200, headers = {}, body = body } end
+local function page() return env.fixture("hackerone_search_page1.json") end
+
+describe("HackerOne:searchReports", function()
+    it("sends every filter and the sort to the server", function()
+        local p, calls = provider(function() return ok(page()) end)
+        local spec = Query.new()
+        spec.text, spec.severities, spec.programs, spec.bounty_min, spec.sort = "ssrf", { "high" }, { "gitlab" }, 500, "bounty"
+        assert(p:searchReports(spec, { page_size = 30, cursor = "Mw" }))
+        local sent = Json.decode(calls[1].body).query
+        contains(sent, 'query_string: "disclosed:true AND \\"ssrf\\" AND severity_rating:(high) AND team_handle:(\\"gitlab\\") AND total_awarded_amount:[500 TO *]"')
+        contains(sent, 'sort: {field: "total_awarded_amount", direction: DESC}')
+        contains(sent, "first: 30"); contains(sent, 'after: "Mw"')
+    end)
+    it("reports exact totals below the cap and flags the cap otherwise", function()
+        local doc = Json.decode(page())
+        doc.data.search.total_count = 314
+        local p = provider(function() return ok(Json.encode(doc)) end)
+        local r = assert(p:searchReports(Query.new()))
+        eq(r.total, 314); eq(r.total_exact, true)
+        local capped = provider(function() return ok(page()) end)
+        eq(assert(capped:searchReports(Query.new())).total_exact, false)
+    end)
+    it("returns an empty, non-error result for searches without matches", function()
+        local doc = Json.decode(page())
+        doc.data.search = { total_count = 0, pageInfo = { endCursor = Json.null, hasNextPage = false }, nodes = {} }
+        local p = provider(function() return ok(Json.encode(doc)) end)
+        local r = assert(p:searchReports(Query.new()))
+        eq(#r.reports, 0); eq(r.total, 0); eq(r.total_exact, true); eq(r.next_cursor, nil)
+    end)
+    it("refuses invalid specs before any request", function()
+        local p, calls = provider(function() error("no request expected") end)
+        local spec = Query.new(); spec.programs = { 'a" OR x' }
+        eq(select(2, p:searchReports(spec)).kind, "invalid_input"); eq(#calls, 0)
+    end)
+    it("exposes category and program helpers", function()
+        local p, calls = provider(function() return ok(page()) end)
+        assert(p:getReportsByCategory("xss")); assert(p:getReportsByProgram("gitlab"))
+        contains(Json.decode(calls[1].body).query, "Cross-site Scripting (XSS) - Reflected")
+        contains(Json.decode(calls[2].body).query, 'team_handle:(\\"gitlab\\")')
+        eq(#p:getCategories() >= 10, true)
+    end)
+end)
+
+describe("HackerOne:lookupProgram", function()
+    it("returns handle and name", function()
+        local p, calls = provider(function() return ok('{"data":{"team":{"handle":"gitlab","name":"GitLab"}}}') end)
+        local t = assert(p:lookupProgram("gitlab"))
+        eq(t.handle, "gitlab"); eq(t.name, "GitLab")
+        contains(Json.decode(calls[1].body).query, 'team(handle: "gitlab")')
+    end)
+    it("maps unknown programs to not_found", function()
+        local p = provider(function()
+            return ok('{"errors":[{"message":"Team does not exist","type":"NOT_FOUND"}],"data":{"team":null}}') end)
+        eq(select(2, p:lookupProgram("nope")).kind, "not_found")
+    end)
+    it("validates the handle first and flags unexpected shapes", function()
+        local p, calls = provider(function() return ok('{"data":{}}') end)
+        eq(select(2, p:lookupProgram('a"b')).kind, "invalid_input"); eq(#calls, 0)
+        eq(select(2, p:lookupProgram("fine")).kind, "api_changed")
+    end)
+end)
