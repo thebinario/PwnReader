@@ -31,6 +31,10 @@ function M.install()
     for _, n in ipairs({ "infomessage", "confirmbox", "buttondialog", "textviewer" }) do
         set("ui/widget/" .. n, widget(n))
     end
+    local Input = widget("inputdialog")
+    function Input:getInputText() return self.typed or self.input end
+    function Input:onShowKeyboard() end
+    set("ui/widget/inputdialog", Input)
     local Menu = widget("menu")
     function Menu:switchItemTable(title, items, n) self.item_table = items; self.last_select = n end
     set("ui/widget/menu", Menu)

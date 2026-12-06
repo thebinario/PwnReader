@@ -4,9 +4,12 @@ return {
     "unit.zip_spec",
     "unit.report_spec",
     "unit.markdown_spec",
+    "unit.query_spec",
     "unit.hackerone_spec",
+    "unit.hackerone_search_spec",
     "unit.transport_spec",
     "unit.library_spec",
     "integration.report_service_spec",
     "integration.ui_smoke_spec",
+    "integration.explorer_ui_spec",
 }

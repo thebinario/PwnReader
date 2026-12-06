@@ -7,7 +7,7 @@ local HackerOne = require("pwnreader/providers/hackerone")
 local Storage = require("pwnreader/core/storage")
 local Library = require("pwnreader/services/library_service")
 local ReportService = require("pwnreader/services/report_service")
-local ReportsUI = require("pwnreader/ui/reports")
+local ReportsUI = { show = function(plugin, app) require("pwnreader/ui/results").show(plugin, app, { spec = require("pwnreader/domain/query").new(), title = "Latest" }) end }
 local LibraryUI = require("pwnreader/ui/library")
 
 local function newApp(fail)
@@ -32,12 +32,13 @@ describe("UI smoke (stubbed KOReader widgets)", function()
         ReportsUI.show(plugin, app)
         local menu = stubs.last("menu")
         truthy(menu, "menu shown")
-        eq(#menu.item_table, 4, "3 reports + Load more")
-        contains(menu.item_table[1].text, "[CRIT] POST /v1/hooks")
-        eq(menu.item_table[4].text, "Load more…")
-        eq(menu.item_table[1].mandatory, "$4,100")
+        eq(#menu.item_table, 5, "header + 3 reports + Load more")
+        contains(menu.item_table[1].text, "Filters: all disclosed reports")
+        contains(menu.item_table[2].text, "[CRIT] POST /v1/hooks")
+        contains(menu.item_table[5].text, "Load more…")
+        eq(menu.item_table[2].mandatory, "$4,100")
 
-        menu.item_table[1].callback()                    -- tap report -> fetch details
+        menu.item_table[2].callback()                    -- tap report -> fetch details
         local viewer = stubs.last("textviewer")
         truthy(viewer, "details shown")
         contains(viewer.text, "Program: Vercel"); contains(viewer.text, "Preview:")
@@ -47,7 +48,7 @@ describe("UI smoke (stubbed KOReader widgets)", function()
         truthy(app.library:isDownloaded("3757841"))
         local viewer2 = stubs.last("textviewer")
         eq(viewer2.buttons_table[1][1].text, "Open"); eq(viewer2.buttons_table[1][2].text, "Remove download")
-        eq(menu.item_table[1].mandatory, "✓ $4,100", "list row refreshed with download mark")
+        eq(menu.item_table[2].mandatory, "✓ $4,100", "list row refreshed with download mark")
 
         viewer2.buttons_table[1][1].callback()            -- open
         eq(stubs.opened[1], app.storage.base_dir .. "/3757841.epub")
