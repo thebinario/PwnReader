@@ -101,6 +101,12 @@ Record: Kindle model, firmware, jailbreak, KOReader version, PwnReader version.
 11. [ ] Memory/battery: load 100+ rows, download 5 reports, note behaviour and battery drop.
 12. [ ] Large report (50 KB+ body) downloads and opens without freezing.
 
+## Back to report list (Kindle)
+1. Open a report from Discover with Open; read a little; close the report with KOReader's own controls: the PwnReader list returns on the same page.
+2. While reading: top menu > Tools > More tools > PwnReader > Back to report list closes the report and shows the list.
+3. Settings > Taps and gestures > (gesture) > Reader: "PwnReader: back to report list" is available; assign it and test it.
+4. The entry is greyed out when no PwnReader report is open.
+
 ## Smart Code Reader checklist (Kindle, branch `feature/smart-code-reader`; not yet run on a device)
 See the numbered list at the end of [SMART_CODE_READER.md](SMART_CODE_READER.md). Automated: `tests/unit/smart_code_spec.lua`,
 `tests/integration/code_reader_spec.lua`. Emulator (done, KOReader 2026.07.1 Linux, 600x800, WSL2): real reports with

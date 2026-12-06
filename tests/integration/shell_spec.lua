@@ -30,7 +30,7 @@ local function setup()
         input = { group = { Back = {} } }, getPowerDevice = function() return { getCapacity = function() return 82 end } end }
     local UI = package.loaded["ui/uimanager"]
     UI.setDirty = function() end
-    for _, m in ipairs({ "canvas", "shell", "common", "report_details", "update" }) do package.loaded["pwnreader/ui/" .. m] = nil end
+    for _, m in ipairs({ "canvas", "shell", "common", "report_details", "update", "back" }) do package.loaded["pwnreader/ui/" .. m] = nil end
 end
 
 local Storage = require("pwnreader/core/storage")
@@ -402,5 +402,41 @@ describe("Shell: coming back from a report", function()
         Common.openBook({ ui = { document = {}, switchDocument = function() end } }, "/tmp/y.epub")
         eq(Common.pending_return, nil, "switching documents from the reader must not stack the shell on top")
         Common.before_book, Common.resume = nil, nil
+    end)
+end)
+
+describe("Back to report list while reading", function()
+    local function reader(file, calls)
+        return { document = file and { file = file } or nil, onHome = function() calls[#calls + 1] = "home" end }
+    end
+    it("only applies to PwnReader report documents", function()
+        setup()
+        local Back = require("pwnreader/ui/back")
+        eq(Back.isReportDocument("/mnt/us/koreader/pwnreader/3757841.epub"), true)
+        eq(Back.isReportDocument("/mnt/us/koreader/pwnreader/portswigger-5d2aac81f5359a18.epub"), true)
+        eq(Back.isReportDocument("/books/other.epub"), false)
+        eq(Back.isReportDocument("/mnt/us/koreader/pwnreader/../x.epub"), false)
+        eq(Back.isReportDocument(nil), false)
+        eq(Back.available(reader(nil, {})), false)
+        eq(Back.available(nil), false)
+    end)
+    it("closes the document and keeps the screen the user came from, or falls back to a fresh Discover", function()
+        setup()
+        fakeUpdater({})
+        local Common = require("pwnreader/ui/common")
+        local Back = require("pwnreader/ui/back")
+        local calls = {}
+        local ui = reader("/data/pwnreader/101.epub", calls)
+        Common.pending_return = function() calls[#calls + 1] = "mine" end
+        truthy(Back.go(ui, plugin)); eq(calls[1], "home")
+        eq(Common.pending_return(), nil); eq(calls[2], "mine", "the remembered screen is kept")
+        Common.pending_return = nil
+        calls = {}
+        ui = reader("/data/pwnreader/101.epub", calls)
+        truthy(Back.go(ui, plugin))
+        truthy(Common.pending_return, "fallback opens a fresh Discover after the document closes")
+        Common.pending_return = nil
+        eq(Back.go(reader("/books/x.epub", calls), plugin), false)
+        eq(Back.go(reader(nil, calls), plugin), false)
     end)
 end)
