@@ -1,0 +1,51 @@
+# CLAUDE.md: PwnReader project memory
+
+**PwnReader** ("Read. Learn. Pwn.") is an open-source, native KOReader plugin (Lua/LuaJIT) to discover, download
+and read public vulnerability reports offline on a jailbroken Kindle. First provider: HackerOne.
+Code and comments in English; UI English (gettext-ready, pt_BR planned).
+
+## Start of every session, read in this order
+`CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/REFERENCES.md`, `docs/ROADMAP.md`, `CHANGELOG.md`.
+Before any new feature, check whether a reference project (QuickRSS, KOReader, NewsDownloader, h1grep) solved it.
+
+## Hard constraints
+- All processing on-device, Lua only. No FastAPI/Node/Python runtime, VPS, Docker, own backend or server.
+- Real data in production UI; mocks/fixtures only under `tests/`.
+- Native KOReader widgets; low memory/battery; respect rate limits; public reports only; no auth bypass.
+- Never disable TLS verification. Never `loadstring`/`os.execute` on report content.
+- Do not modify KOReader internals. Do not invent KOReader APIs: confirm in source first.
+- Never claim it works on the Kindle without a real device test.
+- Conventional Commits. No secrets in Git.
+
+## Reference projects
+QuickRSS (architecture/UI), KOReader + NewsDownloader (APIs, EPUB), h1grep (HackerOne GraphQL), hackerone-reports
+and HackerOne-Disclosed-Reports (taxonomy), awesome-koreader (discovery). Details/commits: `docs/REFERENCES.md`.
+Local clones: `D:/workspace/pwnreader-refs/` (outside the repo).
+
+## Architecture (see docs/ARCHITECTURE.md)
+`ui -> services -> providers -> core/http -> injected transport`; `domain` + `exporters` pure.
+Namespaced `pwnreader/...` modules. Errors are `value, err` with `core/errors`.
+
+## Testing
+`luajit tests/run.lua` or `python scripts/run_tests_lupa.py` (venv with `lupa`). Always report which tests ran.
+Manual Kindle checklist in `docs/TESTING.md`. Review procedure: run tests, mutation-check security tests,
+re-verify any KOReader API used against the source, update docs/CHANGELOG.
+
+## State (2026-12-06)
+v0.1.0 MVP code complete, 95 automated tests passing, package built (`scripts/package.py`).
+**Not validated on a physical Kindle.**
+
+## Next steps
+1. Run the Kindle checklist; fix findings (esp. TLS/CA bundle, hostname check, menu placement).
+2. v0.1.x: images in EPUB (size limits), optional settings screen.
+3. v0.2.0: search/filters/sorting (see h1grep query building).
+
+## Decisions
+See table in `docs/ARCHITECTURE.md` (own TLS verification, own ZIP writer, escape-all-HTML, no auth).
+License: MIT (chosen by the assistant as a default; owner may change).
+
+## Known problems
+- Hostname verification relies on LuaSec cert API not exercised on a device.
+- Requests are not cancellable. Images/attachments/comments not available in v0.1.0.
+- HackerOne endpoints are undocumented and may change or add bot protection.
+- `os.execute`-based fs helper in tests/helpers/env.lua and luacheck are unexercised here (CI only).
