@@ -1,0 +1,25 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LuaJIT (same VM family KOReader embeds)
+        run: sudo apt-get update && sudo apt-get install -y luajit
+      - name: Unit + integration tests
+        run: luajit tests/run.lua
+      - name: Static analysis (advisory)
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y luarocks
+          sudo luarocks install luacheck
+          luacheck pwnreader.koplugin tests
+      - name: Package
+        run: python3 scripts/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pwnreader-plugin
+          path: dist/*.zip

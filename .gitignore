@@ -1,0 +1,15 @@
+# build output
+/dist/
+*.zip
+# local reference clones / scratch
+/refs/
+/.tmp/
+*.tmp
+# secrets
+.env
+*.key
+*.pem
+credentials*
+# editor
+.vscode/
+.idea/
