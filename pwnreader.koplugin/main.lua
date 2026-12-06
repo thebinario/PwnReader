@@ -73,6 +73,31 @@ local function settingItem(text, key)
     }
 end
 
+-- Back to the list: when a report opened from the PwnReader screen is closed, bring the same screen back (same tab,
+-- filters, loaded rows and page). KOReader shows its file manager after the reader closes, so wait for it; the
+-- file manager has its own PwnReader instance (the reader's is being destroyed).
+function PwnReader:onCloseDocument()
+    local Common = require("pwnreader/ui/common")
+    local resume = Common.pending_return
+    Common.pending_return = nil
+    if not resume then return end
+    local tries = 0
+    local function attempt()
+        tries = tries + 1
+        local ok, FileManager = pcall(require, "apps/filemanager/filemanager")
+        local fm = ok and FileManager.instance
+        if fm then
+            local ran, err = pcall(resume, fm.pwnreader)
+            if not ran then
+                require("logger").warn("PwnReader: could not return to the list: " .. tostring(err))
+            end
+        elseif tries < 12 then
+            UIManager:scheduleIn(0.5, attempt)
+        end
+    end
+    UIManager:scheduleIn(0.6, attempt)
+end
+
 -- "Automatically mark as read": when the reader reaches the end of a downloaded PwnReader report.
 -- Never consumes the event (KOReader's own end-of-document handling still runs).
 function PwnReader:onEndOfBook()
@@ -204,6 +229,7 @@ function PwnReader:addToMainMenu(menu_items)
                         sub_item_table = {
                             codeSetting(_("Smart code formatting in new downloads"), "smart_code"),
                             codeSetting(_("Emphasise keywords and comments (bold/italic)"), "code_highlight"),
+                            codeSetting(_("Tidy file:line listings (grep output)"), "code_listing"),
                             codeSetting(_("Show line numbers"), "code_numbers"),
                             codeSetting(_("Wrap long lines"), "code_wrap"),
                             codeSetting(_("Format JSON and XML (view only)"), "code_json"),

@@ -12,7 +12,7 @@ Prefs.__index = Prefs
 
 Prefs.DEFAULTS = { density = "comfortable", show_date = true, show_progress = true, auto_mark_read = false,
     -- Smart Code Reader
-    smart_code = true, code_numbers = true, code_wrap = true, code_json = true, code_http = true,
+    smart_code = true, code_numbers = true, code_wrap = true, code_json = true, code_http = true, code_listing = true,
     code_highlight = false } -- off by default: the HTML view uses MuPDF's thin Courier, less legible than the plain view
 local DENSITIES = { comfortable = true, compact = true }
 

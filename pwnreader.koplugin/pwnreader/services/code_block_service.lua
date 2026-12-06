@@ -138,16 +138,25 @@ end
 
 -- Display text of one block under the current preferences; `original = true` skips every transformation
 -- except the terminal-safety substitution and line numbers.
-function Service:view(block, opts)
-    opts = opts or {}
-    local prefs = self.prefs and self.prefs:get() or {}
+-- The text to display and whether our own line-number column is used: "file:line" listings carry their own numbers.
+local function prepare(block, prefs, original)
     local text = block.text
-    if not opts.original then
+    local numbers = prefs.code_numbers ~= false
+    if not original then
+        local listing = prefs.code_listing ~= false and Format.listing(text)
+        if listing then return listing, false end
         if block.lang == "json" and prefs.code_json ~= false then text = Format.prettyJson(text) or text
         elseif block.lang == "http" and prefs.code_http ~= false then text = (Format.http(text, prefs.code_json ~= false))
         elseif (block.lang == "xml" or block.lang == "html") and prefs.code_json ~= false then text = Format.xml(text) or text end
     end
-    local rendered = Format.render(text, { numbers = prefs.code_numbers ~= false, wrap = prefs.code_wrap ~= false,
+    return text, numbers
+end
+
+function Service:view(block, opts)
+    opts = opts or {}
+    local prefs = self.prefs and self.prefs:get() or {}
+    local text, numbers = prepare(block, prefs, opts.original)
+    local rendered = Format.render(text, { numbers = numbers, wrap = prefs.code_wrap ~= false,
         width = opts.width or 38 })
     local pretty = (not opts.original) and text ~= block.text
     return rendered.text, { lines = rendered.original_lines, reformatted = pretty }
@@ -160,15 +169,10 @@ function Service:viewHtml(block, opts)
     local prefs = self.prefs and self.prefs:get() or {}
     local segmenter = prefs.code_highlight ~= false and Highlight.segmenter(block.lang) or nil
     if not segmenter then return nil end
-    local text = block.text
-    if not opts.original then
-        if block.lang == "json" and prefs.code_json ~= false then text = Format.prettyJson(text) or text
-        elseif block.lang == "http" and prefs.code_http ~= false then text = (Format.http(text, prefs.code_json ~= false))
-        elseif (block.lang == "xml" or block.lang == "html") and prefs.code_json ~= false then text = Format.xml(text) or text end
-    end
-    local rendered = Format.render(text, { numbers = prefs.code_numbers ~= false, wrap = prefs.code_wrap ~= false,
+    local text, numbers = prepare(block, prefs, opts.original)
+    local rendered = Format.render(text, { numbers = numbers, wrap = prefs.code_wrap ~= false,
         width = opts.width or 38, segmenter = segmenter })
-    return Highlight.toHtml(rendered.rows, prefs.code_numbers ~= false and rendered.gutter or 0)
+    return Highlight.toHtml(rendered.rows, numbers and rendered.gutter or 0)
 end
 
 -- Writes the ORIGINAL text to <data>/pwnreader/code-<id>-<n>.<ext>. Names are built from validated parts only.

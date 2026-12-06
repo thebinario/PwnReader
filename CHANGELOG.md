@@ -26,6 +26,11 @@ Smart Code Reader work on top of 0.3.1; the multi-provider work is a separate br
 - `docs/DESIGN_SYSTEM.md`.
 
 ### Fixed
+- Coming back from a report: closing a report opened from the PwnReader screen returns to the same tab, filters, loaded
+  rows and page (no new request). Before, the screen stayed closed and the user had to reopen PwnReader. Verified in the emulator.
+- `file:line` code listings (grep -n style, e.g. report 4084889) looked unindented because the location prefix shifted
+  every line by a different amount. The Code Viewer now shows the source line numbers in a column, the file name as a
+  header and the real relative indentation (display only; Original shows the text as saved; switch in Settings).
 - Code in new EPUBs was hyphenated by the reader engine and the language label could be orphaned at a page end
   (found by running the real engine).
 - The Code Viewer's wrapping width is measured from the real monospace face with a safety margin, so TextViewer never

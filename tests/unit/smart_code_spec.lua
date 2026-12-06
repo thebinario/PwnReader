@@ -312,3 +312,44 @@ describe("XML/HTML display re-indent", function()
         eq(Format.xml("<a href='x>"), nil); eq(Format.xml(nil), nil)
     end)
 end)
+
+describe("file:line listing view (grep -n style)", function()
+    local LISTING = md(
+        "lib/AccessManager.php:41   public function getOwnerId(int $fileId): string {",
+        "lib/AccessManager.php:42       $shareToken = $this->request->getHeader('x');",
+        "lib/AccessManager.php:43       if ($shareToken !== null) {",
+        "lib/AccessManager.php:45           $this->share = 1;",
+        "lib/AccessManager.php:46       }",
+        "lib/Other.php:7   }")
+    it("moves the location into a number column and restores the real relative indentation", function()
+        local out = Format.listing(LISTING)
+        eq(out, md("lib/AccessManager.php",
+            "41  public function getOwnerId(int $fileId): string {",
+            "42      $shareToken = $this->request->getHeader('x');",
+            "43      if ($shareToken !== null) {",
+            "45          $this->share = 1;",
+            "46      }",
+            "lib/Other.php",
+            " 7  }"))
+    end)
+    it("does not touch ordinary code, URLs with ports, or short/mixed text", function()
+        eq(Format.listing(md("def f():", "    return 1", "x = 2")), nil)
+        eq(Format.listing(md("see http://example.com:8080/x", "and host.local:22  ssh", "foo.bar:3 x")), nil)
+        eq(Format.listing(md("a.php:1  x", "b.php:2  y")), nil, "needs at least three lines")
+        eq(Format.listing(md("a.php:1 x", "b.php:2 y", "c.php:3 z", "prose line one", "prose line two", "prose three")), nil)
+        eq(Format.listing(nil), nil)
+        eq(Format.listing(string.rep("a.php:1  x\n", 5) .. string.rep("y", 300 * 1024)), nil)
+    end)
+    it("is display only: the stored original is untouched and Original shows it", function()
+        local block = { lang = "php", text = LISTING, index = 1 }
+        local Service = require("pwnreader/services/code_block_service")
+        local svc = Service.new({ storage = nil, prefs = { get = function() return {} end } })
+        local view, info = svc:view(block, { width = 70 })
+        contains(view, "lib/AccessManager.php" .. NL .. "41  public function")
+        eq(info.reformatted, true)
+        eq(view:find("lib/AccessManager.php:41", 1, true), nil)
+        local original = svc:view(block, { original = true, width = 200 })
+        contains(original, "lib/AccessManager.php:41   public function")
+        eq(block.text, LISTING)
+    end)
+end)

@@ -364,3 +364,43 @@ describe("Canvas", function()
         eq(#ops, 6)
     end)
 end)
+
+describe("Shell: coming back from a report", function()
+    it("opening a book remembers the screen; the resume restores the same page and rows without a new request", function()
+        setup()
+        fakeUpdater({})
+        local shown = {}
+        package.loaded["apps/reader/readerui"] = { showReader = function(_, path) shown[#shown + 1] = path end }
+        local Common = require("pwnreader/ui/common")
+        local app = newApp()
+        local Shell = require("pwnreader/ui/shell")
+        local st = Shell.show(plugin, app, {})
+        eq(#app.calls, 1)
+        tap(st.canvas, "next")                         -- page 2 of the loaded rows
+        local page_two = texts(st.canvas.model)
+        truthy(Common.resume, "the shell registers how to come back")
+        Common.openBook(plugin, "/tmp/r.epub")
+        eq(shown[1], "/tmp/r.epub")
+        truthy(Common.pending_return, "set when a book is opened from the shell")
+        eq(Common.resume, nil, "the closed shell no longer offers a resume")
+        local back = Common.pending_return
+        Common.pending_return = nil
+        local st2 = back(plugin)
+        eq(#app.calls, 1, "no new search")
+        eq(texts(st2.canvas.model), page_two, "same page and rows")
+    end)
+
+    it("does not return to the list when another document is already open or the shell was not used", function()
+        setup()
+        local Common = require("pwnreader/ui/common")
+        package.loaded["apps/reader/readerui"] = { showReader = function() end }
+        Common.before_book, Common.resume, Common.pending_return = nil, nil, nil
+        Common.openBook({ ui = {} }, "/tmp/x.epub")
+        eq(Common.pending_return, nil)
+        Common.before_book = function() end
+        Common.resume = function() end
+        Common.openBook({ ui = { document = {}, switchDocument = function() end } }, "/tmp/y.epub")
+        eq(Common.pending_return, nil, "switching documents from the reader must not stack the shell on top")
+        Common.before_book, Common.resume = nil, nil
+    end)
+end)

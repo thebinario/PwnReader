@@ -48,7 +48,9 @@ function Shell.show(plugin, app, opts)
     local Canvas = require("pwnreader/ui/canvas")
     local st = {
         tab = opts.tab or "discover",
-        disc = { spec = opts.spec or Query.new(), reports = {}, cursor = nil, total = nil, total_exact = false,
+        -- opts.resume: the Discover state of a previous shell (rows already loaded), so coming back from a report
+        -- shows the same list and page without another network request.
+        disc = opts.resume or { spec = opts.spec or Query.new(), reports = {}, cursor = nil, total = nil, total_exact = false,
             page = 1, chip = "all", loaded = false, error = nil },
         canvas = nil,
     }
@@ -243,7 +245,7 @@ function Shell.show(plugin, app, opts)
     end
 
     local function close()
-        if Common.before_book == st.close_hook then Common.before_book = nil end
+        if Common.before_book == st.close_hook then Common.before_book, Common.resume = nil, nil end
         if st.canvas then UIManager:close(st.canvas) end
         st.canvas = nil
     end
@@ -394,9 +396,12 @@ function Shell.show(plugin, app, opts)
         end,
     }
     Common.before_book = st.close_hook
+    Common.resume = function(resume_plugin)
+        return Shell.show(resume_plugin or plugin, app, { tab = st.tab, resume = st.disc })
+    end
     UIManager:show(st.canvas)
     render()
-    if st.tab == "discover" then UIManager:nextTick(loadFirst) end
+    if st.tab == "discover" and not st.disc.loaded then UIManager:nextTick(loadFirst) end
     return st
 end
 

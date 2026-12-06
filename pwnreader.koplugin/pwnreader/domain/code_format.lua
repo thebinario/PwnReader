@@ -168,6 +168,44 @@ function F.xml(text, indent)
     return table.concat(out, "\n")
 end
 
+-- "file:line   code" listings (grep -n, ripgrep, editor "copy with line numbers"): the location prefix pushes every
+-- line right by a different amount, so indentation looks random and lines wrap badly. For display only, the prefix
+-- moves into a right-aligned number column, the file name becomes a header when it changes, and the whitespace the
+-- prefix added (the smallest indent among the listing lines) is removed. Returns the new text, or nil when the block
+-- is not such a listing (needs >= 3 matching lines and >= 70% of the non-empty lines).
+F.MAX_LISTING_BYTES = 256 * 1024
+function F.listing(text)
+    if type(text) ~= "string" or #text > F.MAX_LISTING_BYTES then return nil end
+    local lines, parsed, matching, nonempty = {}, {}, 0, 0
+    for l in (text .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = (l:gsub("\r$", "")) end
+    if #lines > 1 and lines[#lines] == "" then lines[#lines] = nil end
+    local min_ws, max_num = math.huge, 0
+    for i, l in ipairs(lines) do
+        if l:match("%S") then nonempty = nonempty + 1 end
+        local file, num, ws, code = l:match("^([%w_%./%-%+@]+%.[%w_]+):(%d+)(%s*)(.*)$")
+        if file and #num <= 7 and (code ~= "" or #ws > 0) then
+            parsed[i] = { file = file, num = num, ws = ws, code = code }
+            matching = matching + 1
+            if code ~= "" and #ws < min_ws then min_ws = #ws end
+            if #num > max_num then max_num = #num end
+        end
+    end
+    if matching < 3 or matching < 0.7 * nonempty or min_ws == math.huge then return nil end
+    local out, current_file = {}, nil
+    local pad = (" "):rep(max_num + 2)
+    for i, l in ipairs(lines) do
+        local p = parsed[i]
+        if p then
+            if p.file ~= current_file then out[#out + 1] = p.file; current_file = p.file end
+            local body = p.code ~= "" and (p.ws:sub(min_ws + 1) .. p.code) or ""
+            out[#out + 1] = string.format("%" .. max_num .. "s  ", p.num) .. body
+        else
+            out[#out + 1] = l ~= "" and (pad .. l) or ""
+        end
+    end
+    return table.concat(out, "\n")
+end
+
 local UTF8_CHAR = "[%z\1-\127\194-\244][\128-\191]*"
 
 -- Split a line into chunks of at most `width` characters (UTF-8 aware).
