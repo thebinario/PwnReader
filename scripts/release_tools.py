@@ -10,6 +10,7 @@ Single place for every release rule so CI, the release workflow and local use ag
   release-notes <version>           print release notes extracted from CHANGELOG.md
   build <version>                   deterministic ZIP + SHA-256 (+ validation)
   validate-artifact <zip> <version> structure/integrity/safety checks on a built ZIP
+  validate-release <dir> <version>  ZIP + .sha256 + release-manifest.json agree (updater contract)
   security-check                    forbidden Lua constructs and workflow hardening rules
 
 Source of truth for the plugin version: `VERSION` in pwnreader.koplugin/pwnreader/config.lua.
@@ -37,6 +38,9 @@ SEMVER_RE = re.compile(
     r"(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?$"
 )
 CONFIG_VERSION_RE = re.compile(r'^\s*(?:local\s+)?VERSION\s*=\s*"([^"]+)"', re.M)
+DATA_SCHEMA_RE = re.compile(r"^\s*DATA_SCHEMA\s*=\s*(\d+)", re.M)
+MANIFEST_NAME = "release-manifest.json"
+MANIFEST_SCHEMA = 1
 META_VERSION_RE = re.compile(r'^\s*version\s*=\s*"([^"]+)"', re.M)
 
 
@@ -84,6 +88,24 @@ def meta_version(root):
 def asset_names(version):
     zip_name = f"{ASSET_PREFIX}-v{version}.zip"
     return zip_name, zip_name + ".sha256"
+
+
+def data_schema(root):
+    m = DATA_SCHEMA_RE.search(read_text(os.path.join(root, CONFIG_REL)))
+    if not m:
+        raise ToolError(f"DATA_SCHEMA not found in {CONFIG_REL}")
+    return int(m.group(1))
+
+
+def manifest_dict(version, zip_name, digest, size, schema):
+    """The distribution contract read by the on-device updater (pwnreader/services/update_service.lua)."""
+    return {"schema": MANIFEST_SCHEMA, "plugin": "pwnreader", "version": version, "zip": zip_name,
+            "sha256": digest, "size": size, "data_schema": schema}
+
+
+def write_manifest(path, manifest):
+    import json
+    write_text(path, json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 
 
 # --------------------------------------------------------------------------- changelog
@@ -258,18 +280,21 @@ def build(source, version, out_dir, legacy=False):
     entries.sort(key=lambda e: e[0])
 
     tmp = zip_path + ".partial"
-    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
         for arc, data in entries:
             info = zipfile.ZipInfo(arc, _zip_time(epoch))
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED
             info.create_system = 3
             info.external_attr = (stat.S_IFREG | 0o644) << 16
-            z.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            z.writestr(info, data, compress_type=zipfile.ZIP_STORED)
     os.replace(tmp, zip_path)
 
     validate_artifact(zip_path, version, legacy=legacy)
     digest = sha256_file(zip_path)
     write_text(sha_path, f"{digest}  {zip_name}\n")
+    if not legacy:
+        write_manifest(os.path.join(out_dir, MANIFEST_NAME),
+                       manifest_dict(version, zip_name, digest, os.path.getsize(zip_path), data_schema(source)))
     return zip_path, sha_path, digest
 
 
@@ -337,6 +362,8 @@ def validate_artifact(zip_path, version, legacy=False):
             if i.is_dir():
                 problems.append(f"directory entry (not needed): {n}")
                 continue
+            if i.compress_type != zipfile.ZIP_STORED:
+                problems.append(f"entry is compressed (the on-device updater only reads STORE): {n}")
             base = parts[-1]
             if not (base.endswith(ALLOWED_SUFFIXES) or (len(parts) == 2 and base in ALLOWED_TOP_FILES)):
                 problems.append(f"disallowed file type: {n}")
@@ -371,6 +398,34 @@ def validate_artifact(zip_path, version, legacy=False):
             pass  # already reported as missing required file
     if problems:
         raise ToolError("artifact validation failed:\n  - " + "\n  - ".join(problems))
+    return True
+
+
+def validate_release_dir(dist, version):
+    """Check the published trio (ZIP, .sha256, manifest) against each other: the updater's contract."""
+    import json
+    zip_name, sha_name = asset_names(version)
+    zip_path = os.path.join(dist, zip_name)
+    validate_artifact(zip_path, version)
+    digest = sha256_file(zip_path)
+    expected_sha = f"{digest}  {zip_name}\n"
+    sha_path = os.path.join(dist, sha_name)
+    if not os.path.isfile(sha_path) or read_text(sha_path) != expected_sha:
+        raise ToolError(f"{sha_name} is missing or does not match {zip_name}")
+    man_path = os.path.join(dist, MANIFEST_NAME)
+    if not os.path.isfile(man_path):
+        raise ToolError(f"{MANIFEST_NAME} is missing")
+    try:
+        manifest = json.loads(read_text(man_path))
+    except ValueError as e:
+        raise ToolError(f"{MANIFEST_NAME} is not valid JSON: {e}")
+    with zipfile.ZipFile(zip_path) as z:
+        m = DATA_SCHEMA_RE.search(z.read(CONFIG_REL).decode("utf-8"))
+    if not m:
+        raise ToolError("DATA_SCHEMA missing from the packaged config.lua")
+    want = manifest_dict(version, zip_name, digest, os.path.getsize(zip_path), int(m.group(1)))
+    if manifest != want:
+        raise ToolError(f"{MANIFEST_NAME} does not match the artifacts:\n  have {manifest}\n  want {want}")
     return True
 
 
@@ -444,6 +499,7 @@ def main(argv=None):
     s = sub.add_parser("build"); s.add_argument("version"); s.add_argument("--source"); s.add_argument("--out")
     s.add_argument("--legacy", action="store_true", help="allow a source whose _meta.lua has no version field")
     s = sub.add_parser("validate-artifact"); s.add_argument("zip"); s.add_argument("version"); s.add_argument("--legacy", action="store_true")
+    s = sub.add_parser("validate-release"); s.add_argument("dir"); s.add_argument("version")
     sub.add_parser("security-check")
     a = p.parse_args(argv)
     root = os.path.abspath(a.root)
@@ -465,6 +521,9 @@ def main(argv=None):
         elif a.cmd == "validate-artifact":
             validate_artifact(a.zip, a.version, a.legacy)
             print("artifact OK")
+        elif a.cmd == "validate-release":
+            validate_release_dir(a.dir, a.version)
+            print("release artifacts OK (zip, sha256, manifest agree)")
         elif a.cmd == "security-check":
             security_check(root)
             print("security check OK")

@@ -74,12 +74,15 @@ jobs:
         run: |
           version="$(python3 scripts/release_tools.py check-version | sed -n 's/^version \(.*\): OK$/\1/p')"
           scripts/build-release.sh "$version"
+          python3 scripts/release_tools.py validate-release dist "$version"
           (cd dist && sha256sum -c ./*.sha256)
 
       - name: Upload package for manual testing
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PwnReader-package
-          path: dist/PwnReader-v*
+          path: |
+            dist/PwnReader-v*
+            dist/release-manifest.json
           if-no-files-found: error
           retention-days: 14

@@ -43,7 +43,7 @@ def make_repo(version="0.2.0", meta=True, extra_files=None, changelog=CHANGELOG)
         with open(os.path.join(plugin, d, "m.lua"), "w") as f:
             f.write("return {}\n")
     with open(os.path.join(plugin, "config.lua"), "w", newline="") as f:
-        f.write(f'local VERSION = "{version}"\r\nreturn {{ VERSION = VERSION }}\r\n')
+        f.write(f'local VERSION = "{version}"\r\nreturn {{\r\n    VERSION = VERSION,\r\n    DATA_SCHEMA = 1,\r\n}}\r\n')
     with open(os.path.join(plugin, "app.lua"), "w") as f:
         f.write("return {}\n")
     with open(os.path.join(root, "pwnreader.koplugin", "main.lua"), "w") as f:
@@ -223,6 +223,56 @@ class BuildTests(Base):
         with self.assertRaises(rt.ToolError):
             self.build(root)
         self.build(root, legacy=True)
+
+
+class ManifestTests(Base):
+    def test_build_writes_manifest_matching_the_artifacts(self):
+        import json
+        out = self.tmp()
+        zip_path, _, digest = rt.build(self.repo(), "0.2.0", out)
+        manifest = json.load(open(os.path.join(out, "release-manifest.json")))
+        self.assertEqual(manifest, {"schema": 1, "plugin": "pwnreader", "version": "0.2.0",
+                                    "zip": "PwnReader-v0.2.0.zip", "sha256": digest,
+                                    "size": os.path.getsize(zip_path), "data_schema": 1})
+        rt.validate_release_dir(out, "0.2.0")
+
+    def test_zip_is_stored_not_compressed(self):
+        zip_path = rt.build(self.repo(), "0.2.0", self.tmp())[0]
+        with zipfile.ZipFile(zip_path) as z:
+            self.assertTrue(all(i.compress_type == zipfile.ZIP_STORED for i in z.infolist()))
+
+    def test_validate_release_detects_tampering(self):
+        import json
+        for mutate, pattern in [
+            (lambda d: open(os.path.join(d, "PwnReader-v0.2.0.zip.sha256"), "w").write("0" * 64 + "  PwnReader-v0.2.0.zip\n"), "does not match"),
+            (lambda d: os.remove(os.path.join(d, "release-manifest.json")), "missing"),
+            (lambda d: open(os.path.join(d, "release-manifest.json"), "w").write("{bad"), "not valid JSON"),
+            (lambda d: open(os.path.join(d, "release-manifest.json"), "w").write(json.dumps({"schema": 1})), "does not match"),
+        ]:
+            out = self.tmp()
+            rt.build(self.repo(), "0.2.0", out)
+            mutate(out)
+            with self.assertRaisesRegex(rt.ToolError, pattern):
+                rt.validate_release_dir(out, "0.2.0")
+
+    def test_deflated_zip_is_rejected_by_artifact_validation(self):
+        out = self.tmp()
+        zip_path = rt.build(self.repo(), "0.2.0", out)[0]
+        with zipfile.ZipFile(zip_path) as z:
+            data = {n: z.read(n) for n in z.namelist()}
+        deflated = os.path.join(out, "PwnReader-v0.2.0.zip")
+        with zipfile.ZipFile(deflated, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, d in data.items():
+                z.writestr(n, d)
+        with self.assertRaisesRegex(rt.ToolError, "compressed"):
+            rt.validate_artifact(deflated, "0.2.0")
+
+    def test_missing_data_schema_is_an_error(self):
+        root = self.repo()
+        cfg = os.path.join(root, rt.CONFIG_REL)
+        open(cfg, "w").write('local VERSION = "0.2.0"'+chr(10)+'return { VERSION = VERSION }'+chr(10))
+        with self.assertRaisesRegex(rt.ToolError, "DATA_SCHEMA"):
+            rt.build(root, "0.2.0", self.tmp())
 
 
 class ArtifactValidationTests(Base):
