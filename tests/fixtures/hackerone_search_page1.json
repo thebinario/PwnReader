@@ -1,0 +1,100 @@
+{
+ "data": {
+  "search": {
+   "total_count": 10000,
+   "pageInfo": {
+    "endCursor": "Mw",
+    "hasNextPage": true
+   },
+   "nodes": [
+    {
+     "id": "Z2lkOi8vaGFja2Vyb25lL0NvbXBsZXRlSGFja3Rpdml0eVJlcG9ydEluZGV4LzM3NTc4NDE=",
+     "severity_rating": "Critical",
+     "total_awarded_amount": 4100,
+     "currency": "USD",
+     "cwe": "Server-Side Request Forgery (SSRF)",
+     "cve_ids": [],
+     "votes": 5,
+     "disclosed_at": "2026-12-06",
+     "team": {
+      "handle": "vercel",
+      "name": "Vercel"
+     },
+     "reporter": {
+      "username": "toski04"
+     },
+     "report": {
+      "_id": "3757841",
+      "title": "POST /v1/hooks (api.v0.dev) — SSRF protection bypass via DNS rebinding allows outbound requests to cloud IMDS (GCP/AWS)",
+      "url": "https://hackerone.com/reports/3757841",
+      "substate": "resolved",
+      "disclosed_at": "2026-12-06T14:03:40.653Z"
+     }
+    },
+    {
+     "id": "Z2lkOi8vaGFja2Vyb25lL0NvbXBsZXRlSGFja3Rpdml0eVJlcG9ydEluZGV4LzQwODQ4ODk=",
+     "severity_rating": "Low",
+     "total_awarded_amount": null,
+     "currency": "USD",
+     "cwe": "Insecure Direct Object Reference (IDOR)",
+     "cve_ids": [],
+     "votes": 6,
+     "disclosed_at": "2026-12-05",
+     "team": {
+      "handle": "nextcloud",
+      "name": "Nextcloud"
+     },
+     "reporter": {
+      "username": "jakubk"
+     },
+     "report": {
+      "_id": "4084889",
+      "title": "end_to_end_encryption: the v1 metadata read accepts a share token for any file ID the owner owns, skipping the v2 share-binding and password checks",
+      "url": "https://hackerone.com/reports/4084889",
+      "substate": "resolved",
+      "disclosed_at": "2026-12-05T19:23:08.949Z"
+     }
+    },
+    {
+     "id": "Z2lkOi8vaGFja2Vyb25lL0NvbXBsZXRlSGFja3Rpdml0eVJlcG9ydEluZGV4LzQwODQ4OTY=",
+     "severity_rating": "Medium",
+     "total_awarded_amount": null,
+     "currency": "USD",
+     "cwe": "Improper Access Control - Generic",
+     "cve_ids": [],
+     "votes": 9,
+     "disclosed_at": "2026-12-05",
+     "team": {
+      "handle": "nextcloud",
+      "name": "Nextcloud"
+     },
+     "reporter": {
+      "username": "jakubk"
+     },
+     "report": {
+      "_id": "4084896",
+      "title": "user_saml: the WebDAV entry point primes an environment-variable SSO session without the group user filter that the login path enforces",
+      "url": "https://hackerone.com/reports/4084896",
+      "substate": "resolved",
+      "disclosed_at": "2026-12-05T15:48:00.661Z"
+     }
+    },
+    {
+     "id": "x",
+     "severity_rating": null,
+     "total_awarded_amount": null,
+     "currency": "USD",
+     "cwe": null,
+     "votes": 0,
+     "disclosed_at": null,
+     "team": {
+      "handle": "example",
+      "name": "Example"
+     },
+     "reporter": null,
+     "report": null
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "id": 4084889,
+ "url": "https://hackerone.com/reports/4084889",
+ "title": "end_to_end_encryption: the v1 metadata read accepts a share token for any file ID the owner owns, skipping the v2 share-binding and password checks",
+ "state": "Closed",
+ "substate": "resolved",
+ "severity_rating": "low",
+ "created_at": "2026-10-04T15:04:18.884Z",
+ "disclosed_at": "2026-12-05T19:23:08.949Z",
+ "visibility": "full",
+ "vulnerability_information": "## Summary\n\nThe v2 metadata read binds a share token to the share it came from: it rejects a file ID that is\nnot inside the shared folder, and it rejects a password-protected share whose password has not\nbeen entered. The v1 metadata read uses a private helper that does neither, so a caller holding\nany public upload link from an account reads the end-to-end-encryption metadata of **any file ID\nthat account owns** — including E2EE folders the token has nothing to do with.\n\nThe commit that created this asymmetry is the commit that set out to remove it. It routed five of\nthe six v1 endpoints through `AccessManager` and deleted this exact helper from the sibling\ncontroller. It left it in the metadata controller, serving one caller: the read.\n\nAll references are to `nextcloud/end_to_end_encryption` at HEAD `4f1cf73` (2026-10-04).\n\n## The guarded path\n\n```php\nlib/AccessManager.php:41   public function getOwnerId(int $fileId): string {\nlib/AccessManager.php:42       $shareToken = $this->request->getHeader('x-nc-e2ee-share-token') ?: null;\nlib/AccessManager.php:43       if ($shareToken !== null) {\nlib/AccessManager.php:45               $this->share = $this->shareManager->getShareByToken($shareToken);\nlib/AccessManager.php:48           if (!$this->isShareAuthenticated($this->share)) {\nlib/AccessManager.php:49               throw new \\InvalidArgumentException('Share is not authenticated');\nlib/AccessManager.php:52           if ($this->share->getNode()->getId() !== $fileId) {\nlib/Access",
+ "weakness": {
+  "id": 55,
+  "name": "Insecure Direct Object Reference (IDOR)"
+ },
+ "cve_ids": [],
+ "attachments": [
+  {
+   "id": 6901767,
+   "file_name": "nc-e2ee-v1-metadata-read-evidence.zip",
+   "expiring_url": "https://example.invalid/redacted",
+   "file_size": 4112,
+   "type": "application/zip",
+   "moderated": null
+  }
+ ],
+ "vote_count": 6,
+ "severity": {
+  "rating": "low",
+  "score": 3.5,
+  "author_type": "Team",
+  "metrics": {
+   "attack_vector": "network",
+   "attack_complexity": "low",
+   "privileges_required": "low",
+   "user_interaction": "required",
+   "scope": "unchanged",
+   "confidentiality": "low",
+   "integrity": "none",
+   "availability": "none"
+  }
+ },
+ "summaries": [
+  {
+   "category": "team",
+   "can_view?": true
+  },
+  {
+   "category": "researcher",
+   "can_view?": true
+  }
+ ],
+ "public": true,
+ "reporter": {
+  "username": "jakubk",
+  "url": "/jakubk"
+ },
+ "team": {
+  "id": 13291,
+  "handle": "nextcloud",
+  "url": "https://hackerone.com/nextcloud"
+ }
+}
