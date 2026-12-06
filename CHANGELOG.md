@@ -5,6 +5,15 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1-rc.1] - 2026-12-06 (pre-release for the on-device update test)
+
+### Changed
+- No functional changes. This pre-release exists only so the Software Update path can be exercised on a Kindle
+  (v0.3.0 -> v0.3.1-rc.1, then Restore previous version). Do not use it as a stable release.
+
+### Validation
+- Not validated on a physical Kindle yet. Published with the owner's authorization.
+
 ## [0.3.0] - 2026-12-06 (Personal Library + Native Updater)
 
 ### Added

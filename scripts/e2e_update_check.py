@@ -72,6 +72,7 @@ for name, body in pairs(TRIO) do
 end
 local api = { tag_name = tag, name = "PwnReader " .. tag, body = "real notes", prerelease = false, draft = false, assets = list }
 local routes = { ["https://api.github.com/repos/" .. REPO .. "/releases/latest"] = Json.encode(api) }
+routes["https://api.github.com/repos/" .. REPO .. "/releases?per_page=20"] = Json.encode({ api })
 for u, b in pairs(assets) do routes[u] = b end
 local http = { get = function(_, url, _, max)
   local r = routes[url]
@@ -83,6 +84,7 @@ end }
 local old_version = OLD_FILES["pwnreader/config.lua"]:match('VERSION = "([^"]+)"')
 local state = UpdateState.new(fs, DATA, Config.UPDATE.DEFAULT_SETTINGS)
 local backups = Backup.new({ fs = fs, root = DATA .. "/backup" })
+if VERSION:find("-", 1, true) then assert(state:setSetting("include_prereleases", true)) end
 local up = Update.new({ github = GitHub.new(http, { repo = REPO }), fs = fs, state = state,
   settings = function() return state:settings() end, version = old_version, data_schema = Config.DATA_SCHEMA, data_dir = DATA })
 local inst = Installer.new({ fs = fs, plugin_dir = PLUGIN, data_dir = DATA, state = state, backups = backups,
