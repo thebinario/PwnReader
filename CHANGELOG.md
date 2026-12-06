@@ -5,6 +5,26 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-06 (Minimalist Security Library interface)
+
+Official release of the interface introduced in the 0.3.1 pre-releases. Code identical to 0.3.1-rc.3 apart from the version.
+
+### Added
+- Minimalist Security Library interface: Discover, Library, Updates and Settings with fixed bottom navigation
+  (PwnReader > Open PwnReader), layout verified against the approved mockups in `docs/design/`.
+- Discover: real HackerOne feed with status chips (local filter on loaded reports), direct Search, Filters, paging by
+  tap or swipe. Library: counts, report in progress with reading progress, shortcuts. Settings: list density, reading
+  date/progress, automatic mark as read, storage, providers, startup check.
+- Preferences stored in `preferences.json` in the data directory.
+
+### Fixed
+- Colours rendered inverted on the Kindle; the interface now uses KOReader's named grays.
+
+### Validation
+- Native updater path (v0.3.0 -> rc.1 -> rc.2 -> rc.3) used on a physical Kindle by the owner; the interface was
+  approved on the Kindle by the owner. "Restore previous version" has not been reported as tested.
+- No device model, firmware or KOReader version was recorded.
+
 ## [0.3.1-rc.3] - 2026-12-06 (pre-release: fixes the inverted colours of rc.2)
 
 ### Added
@@ -20,7 +40,8 @@ versioning: [SemVer](https://semver.org/).
 
 ### Validation
 - Automated: 237 Lua tests, including a regression test that fails if `Blitbuffer.gray` is used again.
-- Not validated on a Kindle yet.
+- Installed through the native updater (from rc.2) and approved on a physical Kindle by the owner: "ficou muito bom".
+  No device model, firmware or KOReader version was recorded.
 
 ## [0.3.1-rc.2] - 2026-12-06 (pre-release: Minimalist Security Library interface)
 

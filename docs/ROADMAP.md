@@ -55,7 +55,8 @@ owner-authorised pre-release such as `v0.3.1-rc.1`.
 - `v0.3.1-rc.2`: Discover / Library / Updates / Settings screens with fixed bottom navigation, new report list,
   preferences. Implemented and tested automatically (layout checked against the approved mockups); **awaiting the
   owner's test on the Kindle** (installed through the native updater from rc.1).
-- `v0.3.1`: official release after the owner approves the interface on the Kindle.
+- `v0.3.1-rc.3`: colour fix + direct Search; approved on the Kindle by the owner.
+- `v0.3.1`: official release (same code as rc.3); tag only with the owner's explicit go-ahead.
 
 ## v0.4.0 Multi-provider
 Provider interface already exists (`providers/provider.lua`). Candidates: GitHub Security Advisories,

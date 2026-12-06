@@ -58,13 +58,11 @@ v0.1.0 and v0.2.0: approved by the owner on a physical Kindle (tags `v0.1.0`, `v
 v0.3.0 (Personal Library + Native Updater): approved by the owner on a physical Kindle (manual install); tag `v0.3.0`.
 OTA update v0.3.0 -> pre-release `v0.3.1-rc.1` was done on the Kindle and approved by the owner (USB not needed);
 "Restore previous version" has not been reported as tested.
-v0.3.1-rc.2 (Minimalist Security Library UI: Discover/Library/Updates/Settings + bottom navigation) is implemented on
-`feature/minimalist-security-library`, automated tests pass; **not run in KOReader or on a Kindle yet**. Pre-release tag
-`v0.3.1-rc.2` only with the owner's authorization; the official `v0.3.1` only after the owner approves the UI on the Kindle.
+v0.3.1-rc.3 (Minimalist Security Library UI) was installed by OTA and approved by the owner on a physical Kindle.
+Official `v0.3.1` (same code, release/0.3.1) is prepared; its tag needs the owner's explicit go-ahead.
 
 ## Next steps
-1. Owner updates to `v0.3.1-rc.2` (OTA from rc.1) and runs the UI checklist in `docs/TESTING.md`.
-2. After approval: official `v0.3.1`; then v0.4.0 Multi-provider, v0.5.0 Study Mode, v0.6.0 Release signing, v1.0.0.
+1. Owner confirms the official `v0.3.1` tag; then v0.4.0 Multi-provider, v0.5.0 Study Mode, v0.6.0 Release signing, v1.0.0.
 3. Later: storage quotas, annotation integration, images in EPUB.
 
 ## UI design policy (v0.3.1+)
