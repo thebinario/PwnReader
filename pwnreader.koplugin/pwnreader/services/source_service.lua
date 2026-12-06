@@ -5,6 +5,7 @@
 local Errors = require("pwnreader/core/errors")
 local Json = require("pwnreader/core/json")
 local Storage = require("pwnreader/core/storage")
+local Query = require("pwnreader/domain/query")
 local K = Errors.KIND
 
 local Sources = {}
@@ -117,7 +118,7 @@ local OFFLINE_KINDS = { [K.OFFLINE] = true, [K.NETWORK] = true, [K.TIMEOUT] = tr
 
 -- One source. HackerOne: server-side spec search. Others: first page (GHSA also severity), cached.
 -- Returns { reports, next_cursor, total, total_exact, from_cache = bool, cached_at } | nil, err
-function Sources:fetch(id, spec, cursor)
+function Sources:fetch(id, spec, cursor) -- luacheck: ignore 212
     if not self.by_id[id] then return nil, Errors.new(K.INVALID_INPUT, "unknown source") end
     if id == "hackerone" then return self.hackerone:search(spec, cursor) end
     local provider = self.providers[id]
@@ -128,15 +129,25 @@ function Sources:fetch(id, spec, cursor)
     else
         page, err = provider:getLatestReports({ cursor = cursor })
     end
+    -- Keyword search has no server side for these sources: it only filters the items that were loaded.
+    local words = spec and Query.textWords(spec.text) or {}
+    local function narrowed(p)
+        if #words > 0 then
+            p.reports = Sources.localFilter(p.reports, words)
+            p.local_filtered = true
+            if p.total_exact then p.total = #p.reports end
+        end
+        return p
+    end
     if page then
         if cursor == nil and spec and #(spec.severities or {}) == 0 then self:_writeCache(id, page.reports) end
-        return page
+        return narrowed(page)
     end
     if cursor == nil and err and OFFLINE_KINDS[err.kind] then
         local c = self:cached(id)
         if c and #c.reports > 0 then
-            return { reports = c.reports, next_cursor = nil, total = #c.reports, total_exact = true,
-                from_cache = true, cached_at = c.fetched_at, cache_error = err }
+            return narrowed({ reports = c.reports, next_cursor = nil, total = #c.reports, total_exact = true,
+                from_cache = true, cached_at = c.fetched_at, cache_error = err })
         end
     end
     return nil, err
@@ -171,7 +182,7 @@ end
 function Sources:fetchAll(spec)
     local merged, warnings, ok_count = {}, {}, 0
     for _, c in ipairs(self:enabledList()) do
-        local page, err = self:fetch(c.id, c.id == "hackerone" and spec or nil, nil)
+        local page, err = self:fetch(c.id, spec, nil)
         if page then
             ok_count = ok_count + 1
             for _, r in ipairs(page.reports) do merged[#merged + 1] = r end

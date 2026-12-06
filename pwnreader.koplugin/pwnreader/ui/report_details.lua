@@ -26,6 +26,9 @@ local function buildText(r)
     if r.attachments and #r.attachments > 0 then
         add(_("Attachments (not downloaded)"), #r.attachments)
     end
+    if r.partial then
+        add(_("Content"), _("EXCERPT ONLY: the source publishes a summary here, not the full article. Open the original link for the rest."))
+    end
     lines[#lines + 1] = ""
     if r.summary then
         lines[#lines + 1] = _("Summary") .. ":"

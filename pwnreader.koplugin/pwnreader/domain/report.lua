@@ -220,7 +220,7 @@ function Report.fromFeedEntry(entry, src)
     return {
         id = id, provider = src.id, title = title, url = link, program = src.name,
         disclosed_at = oneLine(entry.published, 40), summary = cleanText(entry.summary, 1500),
-        content = cleanText(content, 1024 * 1024),
+        content = cleanText(content, 1024 * 1024), partial = (not entry.content or entry.content == "") or nil,
     }
 end
 
