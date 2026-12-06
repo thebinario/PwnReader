@@ -5,6 +5,17 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- CI workflow (syntax, luacheck, unit/integration/regression tests, tooling tests, structure and security checks,
+  build) and a tag-triggered release workflow (annotated SemVer tag validation, quality gate, reproducible ZIP,
+  SHA-256, CHANGELOG-derived notes, GitHub Release; pre-releases supported). Actions pinned by SHA, least privilege.
+- `scripts/build-release.sh`, `scripts/bump-version.sh`, `scripts/release_tools.py` and tests for them.
+- `docs/RELEASING.md` (process, rollback, recovery, future native updater plan).
+
+### Changed
+- Plugin version has a single source (`config.lua`); `_meta.lua` carries a checked copy; user agent is derived.
+- `scripts/package.py` now delegates to the release tooling and also writes the `.sha256`.
+
 ## [0.2.0] - 2026-12-06 (Report Explorer, pending physical-device approval)
 
 ### Added

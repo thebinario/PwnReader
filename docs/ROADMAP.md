@@ -46,5 +46,8 @@ Project Zero, PortSwigger Research, RSS feeds, Bugcrowd (access terms must be ch
 ## v0.5.0 Study Mode
 Collections, notes, review marks, flashcards, exports.
 
+## v0.6.0 Native Updater
+In-KOReader update from GitHub Releases (version compare, notes, SHA-256, backup, confirmation, rollback). See `docs/RELEASING.md`. Not started.
+
 ## v1.0.0 Public release
 Stable UI, i18n (pt_BR), memory/battery tuning, physical-device test matrix, GitHub Releases, update check.

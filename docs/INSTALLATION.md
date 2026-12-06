@@ -22,6 +22,11 @@
 Delete the old `pwnreader.koplugin` folder, copy the new one, restart KOReader. Downloaded reports are kept
 (they live in KOReader's data directory under `pwnreader/`, not in the plugin folder).
 
+## Roll back / install an older version
+Every release is kept on the [Releases page](https://github.com/thebinario/PwnReader/releases). Verify with
+`sha256sum -c PwnReader-vX.Y.Z.zip.sha256` (integrity only, not publisher authentication), delete `pwnreader.koplugin`,
+copy the older folder, restart. Downloads and the library index are in the data directory and are kept.
+
 ## Uninstall
 Delete `pwnreader.koplugin`. To also remove downloads, delete `<koreader data dir>/pwnreader/`.
 

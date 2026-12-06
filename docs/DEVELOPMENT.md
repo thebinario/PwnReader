@@ -22,4 +22,4 @@ Subclass `providers/provider.lua`, implement only what the source supports, retu
 `getCapabilities()`, normalize into `domain/report.lua`, add fixtures from real responses, add specs.
 
 ## Release
-Update `config.lua` VERSION and `CHANGELOG.md`, run tests, `python scripts/package.py`, tag, attach the ZIP.
+See [RELEASING.md](RELEASING.md). Short form: `scripts/bump-version.sh X.Y.Z`, update CHANGELOG, run tests (`python scripts/run_tests_lupa.py`, `python -m unittest discover -s tests/tools`, `python scripts/release_tools.py security-check`), `scripts/build-release.sh X.Y.Z`, owner Kindle approval, then an annotated tag; CI publishes.

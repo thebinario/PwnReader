@@ -1,5 +1,12 @@
 # PwnReader
 
+[![CI](https://github.com/thebinario/PwnReader/actions/workflows/ci.yml/badge.svg)](https://github.com/thebinario/PwnReader/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/thebinario/PwnReader)](https://github.com/thebinario/PwnReader/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/thebinario/PwnReader)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/thebinario/PwnReader/total)](https://github.com/thebinario/PwnReader/releases)
+
+Downloads: [Releases](https://github.com/thebinario/PwnReader/releases). Release process: [docs/RELEASING.md](docs/RELEASING.md).
+
 **Read. Learn. Pwn.**
 
 A native [KOReader](https://github.com/koreader/koreader) plugin that lets you browse, download and read public

@@ -27,8 +27,21 @@ Local clones: `D:/workspace/pwnreader-refs/` (outside the repo).
 All search filters/sorting are evaluated by HackerOne via Lucene `query_string` built only by `domain/query.lua`.
 Namespaced `pwnreader/...` modules. Errors are `value, err` with `core/errors`.
 
+## Versioning, branches and releases (permanent policy; details in docs/RELEASING.md)
+- SemVer + Conventional Commits. Branches: `main`, `feature/*`, `fix/*`, `release/*`. No force push, no history rewriting.
+- Version single source: `VERSION` in `pwnreader/config.lua` (`_meta.lua` mirrors it); change only via `scripts/bump-version.sh`.
+- Official releases = annotated tags pushed by the owner's go-ahead; CI (`release.yml`) publishes. NEVER create/push a tag,
+  and never publish a release, without explicit owner approval after a physical-Kindle test. Pre-releases need it too.
+- NEVER delete, move or modify a published tag or release; fix forward with a PATCH. A partial release stops the workflow.
+- Cycle: reference check -> implement -> tests -> security review -> docs/CHANGELOG/ROADMAP -> bump -> test ZIP -> owner Kindle
+  validation -> tag -> CI publishes -> verify -> next version.
+- Docs must separate "implemented", "tested (emulator/automated)" and "approved on physical Kindle".
+- Workflows: actions pinned by SHA, least-privilege permissions, only `GITHUB_TOKEN`, no HackerOne credentials in CI;
+  live-API checks (`scripts/live_contract_check.py`) are manual and opt-in.
+- Planned: v0.3.0 Personal Library, v0.4.0 Multi-provider, v0.5.0 Study Mode, v0.6.0 Native Updater, v1.0.0.
+
 ## Testing
-`luajit tests/run.lua` or `python scripts/run_tests_lupa.py` (venv with `lupa`). Always report which tests ran.
+`luajit tests/run.lua`, `python -m unittest discover -s tests/tools` (release tooling), or `python scripts/run_tests_lupa.py` (venv with `lupa`). Always report which tests ran.
 Manual Kindle checklist in `docs/TESTING.md`. Review procedure: run tests, mutation-check security tests,
 re-verify any KOReader API used against the source, update docs/CHANGELOG.
 
