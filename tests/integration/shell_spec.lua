@@ -464,7 +464,6 @@ describe("Shell: report providers and the source filter", function()
         assert(app.sources:setEnabled("ghsa", true)); assert(app.sources:setEnabled("portswigger", true))
         local st = require("pwnreader/ui/shell").show(plugin, app, {})
         -- default source "all": HackerOne + GHSA + PortSwigger
-        local t = texts(st.canvas.model)
         truthy(st.disc.reports[1] and #st.disc.reports >= 8, "HackerOne (8) + advisories + excerpts are merged")
         local sawH1 = false
         for _, r in ipairs(st.disc.reports) do if r.provider == "hackerone" then sawH1 = true end end
