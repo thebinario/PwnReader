@@ -152,11 +152,11 @@ function UpdateUI.show(plugin)
     local state = up.state:get()
     local backups = up.backups:list()
     local rows = { { { text = _("Check for updates"), callback = check } } }
-    if app_module.restart_pending or state.phase == "restart_pending" then
-        -- nothing to install until KOReader restarts
-    elseif up.update.staged then
+    -- Nothing to install or download while a finished install waits for KOReader to restart.
+    local awaiting_restart = app_module.restart_pending or state.phase == "restart_pending"
+    if not awaiting_restart and up.update.staged then
         rows[#rows + 1] = { { text = _("Install update"), callback = install } }
-    elseif state.status == "available" and state.latest and state.latest.installable then
+    elseif not awaiting_restart and state.status == "available" and state.latest and state.latest.installable then
         rows[#rows + 1] = { { text = _("Download update"), callback = download } }
     end
     if state.latest and state.latest ~= false then

@@ -102,7 +102,7 @@ function ReportDetails._display(plugin, app, report, opts)
     if app.personal then
         second[#second + 1] = { text = app.personal:isFavorite(report.id) and _("Remove favorite") or _("Favorite"),
             callback = function()
-                local _state, err = app.personal:toggleFavorite(report)
+                local err = select(2, app.personal:toggleFavorite(report))
                 if err then return Common.showError(err) end
                 UIManager:close(viewer)
                 if opts.on_changed then opts.on_changed() end
@@ -111,7 +111,7 @@ function ReportDetails._display(plugin, app, report, opts)
         if downloaded then
             second[#second + 1] = { text = app.personal:isFinished(report.id) and _("Mark unread") or _("Mark as read"),
                 callback = function()
-                    local _state, err = app.personal:markFinished(report, not app.personal:isFinished(report.id))
+                    local err = select(2, app.personal:markFinished(report, not app.personal:isFinished(report.id)))
                     if err then return Common.showError(err) end
                     UIManager:close(viewer)
                     if opts.on_changed then opts.on_changed() end

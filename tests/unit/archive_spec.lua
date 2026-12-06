@@ -75,10 +75,9 @@ describe("Archive.parse", function()
         eq(Archive.parse(patch(data, cd + 42, u32le(3))), nil)                      -- bad local offset
         local entries = assert(Archive.parse(data))
         local tampered = data:gsub("%-%- main 0%.4%.0", "-- main 9.9.9", 1)
-        local _, err = Archive.read(tampered, entries[1])
         local alt = {}
         for _, e in ipairs(entries) do if e.name:find("main.lua", 1, true) then alt = e end end
-        _, err = Archive.read(tampered, alt)
+        local _, err = Archive.read(tampered, alt)
         eq(err.kind, "invalid_response")
     end)
 
