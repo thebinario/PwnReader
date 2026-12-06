@@ -12,9 +12,23 @@ local PwnReader = WidgetContainer:extend{
     is_doc_only = false,
 }
 
+-- Gesture/shortcut action (Settings > Taps and gestures > Reader): leave the report and return to the list.
+function PwnReader:onDispatcherRegisterActions()
+    local ok, Dispatcher = pcall(require, "dispatcher")
+    if ok and Dispatcher.registerAction then
+        Dispatcher:registerAction("pwnreader_back_to_list", {
+            category = "none", event = "PwnReaderBackToList", title = _("PwnReader: back to report list"), reader = true })
+    end
+end
+
+function PwnReader:onPwnReaderBackToList()
+    return require("pwnreader/ui/back").go(self.ui, self)
+end
+
 function PwnReader:init()
     local App = require("pwnreader/app")
     App.setPluginDir(self.path)
+    self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
     -- Once per KOReader process: migrate data, confirm a finished update, optional silent check.
     local message = App.startup()
@@ -125,6 +139,11 @@ function PwnReader:addToMainMenu(menu_items)
         text = _("PwnReader"),
         sorting_hint = "more_tools",
         sub_item_table = {
+            {
+                text = _("Back to report list"),
+                enabled_func = function() return require("pwnreader/ui/back").available(self.ui) end,
+                callback = function() self:onPwnReaderBackToList() end,
+            },
             {
                 text = _("Open PwnReader"),
                 keep_menu_open = true,

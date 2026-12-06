@@ -25,6 +25,12 @@ Smart Code Reader work on top of 0.3.1; the multi-provider work is a separate br
   at 600x800 on Linux/WSL2), plus screenshots in `docs/screenshots/smart-code-reader/`.
 - `docs/DESIGN_SYSTEM.md`.
 
+### Added (reader)
+- "Back to report list" while reading a PwnReader report: reader menu (Tools > More tools > PwnReader > Back to report
+  list) and a gesture/shortcut action "PwnReader: back to report list" (Settings > Taps and gestures > Reader, KOReader
+  `Dispatcher`). It closes the report and brings the PwnReader screen back (the same one the report was opened from, or
+  a fresh Discover). Disabled outside PwnReader reports. Verified in the emulator.
+
 ### Fixed
 - Coming back from a report: closing a report opened from the PwnReader screen returns to the same tab, filters, loaded
   rows and page (no new request). Before, the screen stayed closed and the user had to reopen PwnReader. Verified in the emulator.
