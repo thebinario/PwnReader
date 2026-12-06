@@ -19,6 +19,7 @@ Installer.__index = Installer
 function Installer.new(o)
     local self = setmetatable({}, Installer)
     for k, v in pairs(o) do self[k] = v end
+    self.now = o.now or os.time
     self.new_dir = o.plugin_dir .. ".new"
     self.old_dir = o.plugin_dir .. ".old"
     return self

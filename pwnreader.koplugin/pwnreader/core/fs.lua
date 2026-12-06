@@ -12,10 +12,10 @@ local Fs = {}
 function Fs.device()
     local lfs = require("libs/libkoreader-lfs")
     local fs = {}
-    function fs.mode(p)
-        local a = lfs.symlinkattributes(p, "mode")
-        return a
-    end
+    -- LuaFileSystem's symlinkattributes (does not follow links) is used when the binding has it;
+    -- its presence in KOReader's build could not be confirmed from source, so fall back safely.
+    local lattr = type(lfs.symlinkattributes) == "function" and lfs.symlinkattributes or lfs.attributes
+    function fs.mode(p) return lattr(p, "mode") end
     function fs.size(p) return lfs.attributes(p, "size") end
     function fs.mkdir(p) return lfs.mkdir(p) end
     function fs.rmdir(p) return lfs.rmdir(p) end

@@ -89,6 +89,13 @@ function Update.validateManifest(m, rel)
 end
 
 local function parseField(content, pattern) return (string.char(10) .. content):match(pattern) end
+-- Version fields of a package's config.lua / _meta.lua, read as plain text (never executed).
+function Update.packageVersions(config, meta)
+    return parseField(config, string.char(10) .. '%s*local%s+VERSION%s*=%s*"([^"]+)"'),
+        parseField(meta, string.char(10) .. '%s*version%s*=%s*"([^"]+)"'),
+        tonumber(parseField(config, string.char(10) .. '%s*DATA_SCHEMA%s*=%s*(%d+)'))
+end
+
 
 -- Download + verify + stage the release found by check(). Returns { version, code_dir, data_schema }.
 function Update:download(progress)
@@ -160,9 +167,7 @@ function Update:download(progress)
     local meta = Archive.read(zip, by_name["pwnreader.koplugin/_meta.lua"])
     if not config or not meta then return fail(K.INVALID_RESPONSE, "package metadata unreadable") end
     -- Parsed as text with patterns; the Lua files are never loaded or run.
-    local cfg_version = parseField(config, '\n%s*local%s+VERSION%s*=%s*"([^"]+)"')
-    local meta_version = parseField(meta, '\n%s*version%s*=%s*"([^"]+)"')
-    local cfg_schema = tonumber(parseField(config, '\n%s*DATA_SCHEMA%s*=%s*(%d+)'))
+    local cfg_version, meta_version, cfg_schema = Update.packageVersions(config, meta)
     if cfg_version ~= rel.version or meta_version ~= rel.version then
         return fail(K.INVALID_RESPONSE, "the package's own version does not match the release; refusing")
     end

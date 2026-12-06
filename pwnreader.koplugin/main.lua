@@ -1,6 +1,7 @@
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local UIManager = require("ui/uimanager")
 local InfoMessage = require("ui/widget/infomessage")
+local Notification = require("ui/widget/notification")
 local Config = require("pwnreader/config")
 local Query = require("pwnreader/domain/query")
 local Taxonomy = require("pwnreader/domain/taxonomy")
@@ -12,7 +13,51 @@ local PwnReader = WidgetContainer:extend{
 }
 
 function PwnReader:init()
+    local App = require("pwnreader/app")
+    App.setPluginDir(self.path)
     self.ui.menu:registerToMainMenu(self)
+    -- Once per KOReader process: migrate data, confirm a finished update, optional silent check.
+    local message = App.startup()
+    if message then
+        UIManager:scheduleIn(2, function() Notification:notify(message) end)
+    end
+    UIManager:scheduleIn(15, function()
+        local ok, text = pcall(function() return require("pwnreader/ui/update").backgroundCheck() end)
+        if ok and text then Notification:notify(text) end
+    end)
+end
+
+-- After an update/rollback the new files are on disk but the old code is still running. Loading more
+-- modules could mix versions, so every action asks for a restart until KOReader is restarted.
+local function guarded(fn)
+    return function(...)
+        if require("pwnreader/app").restart_pending then
+            UIManager:show(InfoMessage:new{ text = _("PwnReader was updated. Restart KOReader to use it.") })
+            return
+        end
+        return fn(...)
+    end
+end
+
+local function guardAll(items)
+    for _i, item in ipairs(items) do
+        if item.callback then item.callback = guarded(item.callback) end
+        if item.sub_item_table then guardAll(item.sub_item_table) end
+    end
+    return items
+end
+
+local function settingItem(text, key)
+    return {
+        text = text,
+        keep_menu_open = true,
+        checked_func = function() return require("pwnreader/app").updater().state:settings()[key] end,
+        callback = function()
+            local up = require("pwnreader/app").updater()
+            local ok, err = up.state:setSetting(key, not up.state:settings()[key])
+            if not ok then require("pwnreader/ui/common").showError(err) end
+        end,
+    }
 end
 
 function PwnReader:openResults(spec, title)
@@ -92,6 +137,33 @@ function PwnReader:addToMainMenu(menu_items)
                 end,
             },
             {
+                text = _("Favorites"),
+                keep_menu_open = true,
+                callback = function()
+                    require("pwnreader/ui/personal").show(self, require("pwnreader/app").get(), "favorites")
+                end,
+            },
+            {
+                text = _("Reading History"),
+                keep_menu_open = true,
+                callback = function()
+                    require("pwnreader/ui/personal").show(self, require("pwnreader/app").get(), "history")
+                end,
+            },
+            {
+                text = _("Settings"),
+                sub_item_table = {
+                    {
+                        text = _("Software Update"),
+                        keep_menu_open = true,
+                        callback = function() require("pwnreader/ui/update").show(self) end,
+                    },
+                    settingItem(_("Check for updates on startup"), "check_on_startup"),
+                    settingItem(_("Include pre-releases"), "include_prereleases"),
+                    settingItem(_("Keep previous version backup"), "keep_backup"),
+                },
+            },
+            {
                 text = _("About"),
                 keep_menu_open = true,
                 callback = function()
@@ -103,6 +175,7 @@ function PwnReader:addToMainMenu(menu_items)
             },
         },
     }
+    guardAll(menu_items.pwnreader.sub_item_table)
 end
 
 return PwnReader

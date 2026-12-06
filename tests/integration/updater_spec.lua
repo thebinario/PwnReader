@@ -256,6 +256,15 @@ describe("Install, rollback and data preservation", function()
         eq(w.fs.mode(PLUGIN .. ".new"), nil)
     end)
 
+    it("works with the default clock (as wired on the device)", function()
+        local w, st = staged()
+        w.installer.now = nil
+        local rebuilt = Installer.new({ fs = w.fs, plugin_dir = PLUGIN, data_dir = DATA, state = w.state, backups = w.backups,
+            version = "0.3.0", data_schema = 1 })
+        assert(rebuilt:install(st.code_dir, st))
+        truthy(w.state:get().installed_at)
+    end)
+
     it("does not mix files of the old and new versions", function()
         local rel = Pkg.release("0.4.0", { files = Pkg.pluginFiles("0.4.0", { remove = { "pwnreader/core/http.lua" } }) })
         local w = world("0.3.0", { rel })
@@ -412,5 +421,130 @@ describe("Install, rollback and data preservation", function()
         eq(w.fs.read(PLUGIN .. "/main.lua"), "-- main 0.3.0\nreturn {}\n")
         eqTables(w.personalOnly(), { ["library.json"] = '{"reports":{"1":{"favorite":true,"read_at":1700000000}}}',
             ["history.json"] = '{"opened":[1]}', ["reports/1.epub"] = "EPUB-BYTES" }, "data")
+    end)
+end)
+
+describe("Updater UI (stubbed KOReader widgets)", function()
+    local stubs = require("helpers.koreader_stubs")
+    local Config = require("pwnreader/config")
+
+    -- Builds an `App` replacement exposing the in-memory updater through the real UI code.
+    local function installApp(w)
+        package.loaded["pwnreader/app"] = {
+            restart_pending = false,
+            updater = function()
+                return { update = w.update, installer = w.installer, state = w.state, backups = w.backups, fs = w.fs }
+            end,
+        }
+        return package.loaded["pwnreader/app"]
+    end
+    local function button(dialog, text)
+        for _, row in ipairs(dialog.buttons) do
+            for _, b in ipairs(row) do if b.text:find(text, 1, true) then return b end end
+        end
+    end
+
+    it("shows version status, checks, downloads, installs after confirmation, and offers a restart", function()
+        stubs.install()
+        local rel = Pkg.release("0.9.0")
+        local w = world(Config.VERSION, { rel })
+        local app = installApp(w)
+        package.loaded["pwnreader/ui/update"] = nil
+        local UI = require("pwnreader/ui/update")
+        UI.show({})
+        local d = stubs.last("buttondialog")
+        contains(d.title, "Installed: v" .. Config.VERSION); contains(d.title, "Not checked yet")
+        eq(button(d, "Install update"), nil); eq(button(d, "Download update"), nil)
+
+        button(d, "Check for updates").callback()
+        d = stubs.last("buttondialog")
+        contains(d.title, "Latest: v0.9.0"); contains(d.title, "Update available"); contains(d.title, "Download size")
+        truthy(button(d, "Release notes")); eq(button(d, "Install update"), nil)
+
+        button(d, "Download update").callback()
+        d = stubs.last("buttondialog")
+        truthy(button(d, "Install update"), "install offered only after a verified download")
+        eq(w.fs.read(PLUGIN .. "/main.lua"):find("0.9.0", 1, true), nil, "nothing installed yet")
+
+        button(d, "Install update").callback()
+        local confirm = stubs.last("confirmbox")
+        contains(confirm.text, "Install PwnReader v0.9.0"); contains(confirm.text, "backed up")
+        eq(w.fs.read(PLUGIN .. "/main.lua"):find("0.9.0", 1, true), nil, "still nothing installed before confirming")
+        confirm.ok_callback()
+        eq(w.fs.read(PLUGIN .. "/main.lua"), "-- main 0.9.0\nreturn {}\n")
+        truthy(app.restart_pending)
+        truthy(stubs.last("confirmbox").text:find("Restart") or stubs.texts():find("Restart", 1, true))
+    end)
+
+    it("shows readable errors for network failure and corrupt downloads", function()
+        stubs.install()
+        local rel = Pkg.release("0.9.0")
+        local w = world(Config.VERSION, { rel })
+        installApp(w)
+        package.loaded["pwnreader/ui/update"] = nil
+        local UI = require("pwnreader/ui/update")
+        w.routes[Pkg.apiUrl("/latest")] = { err = { kind = "timeout", message = "t", is_pwnreader_error = true } }
+        UI.show({})
+        button(stubs.last("buttondialog"), "Check for updates").callback()
+        contains(stubs.texts(), "timed out")
+        w.routes[Pkg.apiUrl("/latest")] = Json.encode(rel.api)
+        w.routes[rel.api.assets[1].browser_download_url] = rel.zip:sub(1, -2) .. "Z"
+        UI.show({})
+        local d = stubs.last("buttondialog")
+        button(d, "Check for updates").callback()
+        button(stubs.last("buttondialog"), "Download update").callback()
+        contains(stubs.texts(), "SHA-256 mismatch")
+        eq(w.fs.read(PLUGIN .. "/main.lua"), "-- main " .. Config.VERSION .. "\nreturn {}\n")
+    end)
+
+    it("restores the previous version only after confirmation", function()
+        stubs.install()
+        local w = world(Config.VERSION, { Pkg.release("0.9.0") })
+        installApp(w)
+        package.loaded["pwnreader/ui/update"] = nil
+        local UI = require("pwnreader/ui/update")
+        for rel, content in pairs(Pkg.pluginFiles("0.0.1")) do w.fs.put("/tmp/old/" .. rel, content) end
+        assert(w.backups:create("0.0.1", "/tmp/old", 1))
+        UI.show({})
+        local b = button(stubs.last("buttondialog"), "Restore previous version")
+        truthy(b); contains(b.text, "v0.0.1")
+        b.callback()
+        local confirm = stubs.last("confirmbox")
+        contains(confirm.text, "Restore PwnReader v0.0.1")
+        eq(w.fs.read(PLUGIN .. "/main.lua"), "-- main " .. Config.VERSION .. "\nreturn {}\n")
+        confirm.ok_callback()
+        eq(w.fs.read(PLUGIN .. "/main.lua"), "-- main 0.0.1\nreturn {}\n")
+    end)
+
+    it("background check respects the setting, connectivity and interval, and never installs", function()
+        stubs.install()
+        local w = world(Config.VERSION, { Pkg.release("0.9.0") })
+        installApp(w)
+        package.loaded["pwnreader/ui/update"] = nil
+        local UI = require("pwnreader/ui/update")
+        eq(UI.backgroundCheck(), nil, "disabled by default")
+        assert(w.state:setSetting("check_on_startup", true))
+        stubs.online = false
+        eq(UI.backgroundCheck(), nil, "offline: Wi-Fi is never switched on")
+        stubs.online = true
+        local msg = UI.backgroundCheck()
+        contains(msg, "v0.9.0")
+        eq(UI.backgroundCheck(), nil, "within the 24 hour interval")
+        eq(w.fs.read(PLUGIN .. "/main.lua"), "-- main " .. Config.VERSION .. "\nreturn {}\n")
+    end)
+end)
+
+describe("Release contract with the real plugin files", function()
+    local env = require("helpers.env")
+    local Config = require("pwnreader/config")
+    it("the updater reads the real config.lua and _meta.lua correctly", function()
+        local cfg = env.readFile(env.root .. "/pwnreader.koplugin/pwnreader/config.lua")
+        local meta = env.readFile(env.root .. "/pwnreader.koplugin/_meta.lua")
+        local v, mv, schema = Update.packageVersions(cfg, meta)
+        eq(v, Config.VERSION); eq(mv, Config.VERSION); eq(schema, Config.DATA_SCHEMA)
+    end)
+    it("the updater's own constants point at the project repository and exact hosts", function()
+        eq(Config.UPDATE.REPO, "thebinario/PwnReader")
+        for _, h in ipairs(Config.UPDATE.HOSTS) do falsy(h:find("*", 1, true)) end
     end)
 end)

@@ -69,6 +69,7 @@ function ReportDetails._display(plugin, app, report, opts)
     if downloaded then
         row[#row + 1] = { text = _("Open"), callback = function()
             UIManager:close(viewer)
+            if app.personal then app.personal:recordOpened(report) end
             Common.openBook(plugin, app.library:epubPath(report.id), opts.on_open)
         end }
         row[#row + 1] = { text = _("Remove download"), callback = function()
@@ -97,10 +98,33 @@ function ReportDetails._display(plugin, app, report, opts)
         end }
     end
 
+    local second = {}
+    if app.personal then
+        second[#second + 1] = { text = app.personal:isFavorite(report.id) and _("Remove favorite") or _("Favorite"),
+            callback = function()
+                local _state, err = app.personal:toggleFavorite(report)
+                if err then return Common.showError(err) end
+                UIManager:close(viewer)
+                if opts.on_changed then opts.on_changed() end
+                reopen()
+            end }
+        if downloaded then
+            second[#second + 1] = { text = app.personal:isFinished(report.id) and _("Mark unread") or _("Mark as read"),
+                callback = function()
+                    local _state, err = app.personal:markFinished(report, not app.personal:isFinished(report.id))
+                    if err then return Common.showError(err) end
+                    UIManager:close(viewer)
+                    if opts.on_changed then opts.on_changed() end
+                    reopen()
+                end }
+        end
+    end
+    second[#second + 1] = { text = _("Close"), callback = function() UIManager:close(viewer) end }
+
     viewer = TextViewer:new{
         title = report.title,
         text = buildText(report),
-        buttons_table = { row, { { text = _("Close"), callback = function() UIManager:close(viewer) end } } },
+        buttons_table = { row, second },
     }
     UIManager:show(viewer)
 end

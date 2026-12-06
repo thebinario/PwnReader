@@ -29,6 +29,7 @@ function LibraryUI.show(plugin, app)
                 mandatory = Report.formatBounty(e) or "",
                 entry = e,
                 callback = function()
+                    if app.personal then app.personal:recordOpened(e) end
                     Common.openBook(plugin, app.library:epubPath(e.id), function() UIManager:close(menu) end)
                 end,
             }
@@ -36,8 +37,14 @@ function LibraryUI.show(plugin, app)
         return items
     end
 
+    local function usage()
+        local total = 0
+        for _i, e in ipairs(app.library:list()) do total = total + (e.size or 0) end
+        return string.format("%s (%d, %.1f MB)", _("Downloaded Reports"), #app.library:list(), total / 1024 / 1024)
+    end
+
     menu = Menu:new{
-        title = _("Downloaded Reports"),
+        title = usage(),
         item_table = build(),
         is_borderless = true,
         is_popout = false,
@@ -63,7 +70,7 @@ function LibraryUI.show(plugin, app)
                             if #app.library:list() == 0 then
                                 UIManager:close(menu)
                             else
-                                menu:switchItemTable(nil, build(), nil)
+                                menu:switchItemTable(usage(), build(), nil)
                             end
                         end,
                     })
