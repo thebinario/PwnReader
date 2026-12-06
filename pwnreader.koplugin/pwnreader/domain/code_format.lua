@@ -212,10 +212,10 @@ function F.render(text, opts)
             -- styled: split the line's segments across rows of at most piece_len characters (first row: avail)
             local cur, count, limit, first = {}, 0, needs_wrap and piece_len or math.huge, true
             local function flush()
-                local text, segs = {}, {}
-                if not first then segs[1] = { text = F.WRAP_MARK }; text[1] = F.WRAP_MARK end
-                for _, s in ipairs(cur) do text[#text + 1] = s.text; segs[#segs + 1] = s end
-                rows[#rows + 1] = { n = first and idx or nil, text = table.concat(text), segs = segs }
+                local parts, segs = {}, {}
+                if not first then segs[1] = { text = F.WRAP_MARK }; parts[1] = F.WRAP_MARK end
+                for _, s in ipairs(cur) do parts[#parts + 1] = s.text; segs[#segs + 1] = s end
+                rows[#rows + 1] = { n = first and idx or nil, text = table.concat(parts), segs = segs }
                 cur, count, first, limit = {}, 0, false, piece_len
             end
             for _, seg in ipairs(segmenter(line)) do

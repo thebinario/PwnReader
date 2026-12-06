@@ -1,7 +1,12 @@
 # Smart Code Reader
 
-Status: **implemented and covered by automated tests** (branch `feature/smart-code-reader`, not released).
-**Not run inside KOReader, no emulator and no real screenshots yet, and not approved on a physical Kindle.**
+Status (branch `feature/smart-code-reader`, not released):
+- **Implemented**, covered by 278 automated Lua tests.
+- **Run inside the real KOReader emulator** (KOReader 2026.07.1 for Linux, 600x800, WSL2), against real HackerOne
+  reports: Code Viewer, wrapping, formatted JSON, HTTP/JavaScript/Python blocks, export, the rendered EPUB and its CSS
+  (screenshots in `docs/screenshots/smart-code-reader/`). Findings from the real engine fixed three bugs (hyphenated
+  code in the EPUB, an orphaned language label, viewer columns mis-measured).
+- **NOT tested on a physical Kindle.**
 
 Bug-bounty reports are full of PoC code, HTTP requests, JSON responses and shell commands. The Smart Code Reader
 finds those blocks, names their language, and shows them in a way that fits a 6" screen, **without ever changing
@@ -15,7 +20,10 @@ the original text**. All of it is local Lua: no AI, no network, no extra runtime
 | Display formatting | `domain/code_format.lua` | JSON re-indent (no re-ordering, only whitespace outside strings changes), HTTP body re-indent, line numbers, visual wrapping, terminal-control stripping. View only. |
 | Backend / storage / export | `services/code_block_service.lua` | Originals are kept next to the EPUB as `<id>.code.json`; export writes `code-<id>-<n>.<ext>` in the data folder. |
 | EPUB | `exporters/markdown.lua`, `epub.lua` | With *Smart code formatting* on, each block gets a `PYTHON · 4 lines` label and a `<pre class="code lang-python">`. The code inside is the original, escaped. |
-| Code Viewer | `ui/code_viewer.lua` | KOReader's native `TextViewer` (`text_type = "code"`: monospace face; font size and search are in the viewer's own menu). Prev / Next block, Original / Formatted, Export original. |
+| Code Viewer | `ui/code_viewer.lua` | KOReader's native `TextViewer` (`text_type = "code"`: monospace face; font size and search are in the viewer's own menu). Prev / Next block, Original / Formatted, Export original. Wrapping width is measured from the real monospace face. Optional bold/italic emphasis through TextViewer's HTML mode (off by default, see below). |
+| Indented Markdown blocks | `domain/code_blocks.lua` `indentedAt` | 4-space/tab blocks are detected only after a blank line and never inside paragraphs, lists or nested lists; the renderer and the extractor share the same function, so the EPUB and the Code Viewer agree. |
+| XML/HTML view | `domain/code_format.lua` `xml` | Display-only re-indent of balanced markup; only whitespace between tags changes. Gives up (shows the original) on unbalanced, raw-text (`script`, `style`, `pre`), huge or deep input. |
+| Old downloads | `services/code_block_service.lua` `recoverFromEpub` | Blocks are recovered from the report's own EPUB (`<pre class="code">` / `<pre><code>`, entities un-escaped, strict ZIP limits), marked "recovered", and saved once. Nothing is re-downloaded or removed. |
 | Entry point | report details -> **Code blocks (n)** | Works for downloaded reports offline (from the saved originals) and for reports opened from a list. |
 | Settings | PwnReader > Settings > **Code & Technical Content** | Smart code formatting (new downloads), line numbers, wrap long lines, format JSON, format HTTP bodies. Stored in `preferences.json`. |
 
@@ -39,16 +47,22 @@ HTML, YAML, terminal sessions (`$ ` prompt) and plain text.
   in KOReader's reader engine (crengine source is not part of the reference clones).
 - **No line numbers inside the EPUB** (would pollute copy/select and rely on CSS counters the engine may not have).
   Line numbers exist in the Code Viewer.
-- **Indented (4-space) Markdown code blocks are not detected**: the existing Markdown renderer does not produce code
-  from them either, and guessing risks turning list continuations into code.
-- **No syntax highlighting.** The Code Viewer is plain text; highlighting by colour is out of scope for E-Ink and
-  weight/shade styling is not available in `TextViewer`. The "monochrome highlighting" setting was therefore **not** added.
-- **No landscape mode, no horizontal scrolling, no code font family choice**: `TextViewer` soft-wraps and offers only
-  its own text settings; PwnReader does not invent APIs. Our own wrapping uses a fixed 36-column width and can
-  double-wrap when the chosen font is wider.
-- **XML/HTML pretty-printing is not implemented** (the original is shown).
-- Reports already downloaded before this feature have no saved originals; use **Remove download** and download again
-  to get the Code Viewer offline for them. Their EPUBs are unchanged.
+- **Monochrome emphasis is opt-in** (Settings > Emphasise keywords and comments). It uses `TextViewer`'s HTML mode
+  (`text_format = "html"`, verified in the KOReader source): keywords/keys bold, comments grey italic, line numbers
+  grey, line-based tokenisers for Python, JS/TS, PHP, Go, Java, C/C++, Bash, PowerShell, SQL, YAML, JSON, HTTP and XML/HTML
+  (block comments and multi-line strings are not emphasised). Emulator finding: that mode renders with MuPDF's thin
+  Courier, clearly less legible than the plain view on a 6" screen, so it is OFF by default; it falls back to the plain
+  view if the HTML widget cannot be created. The emphasis only labels text, never changes it (tests join the segments
+  and compare with the line for every language and hostile inputs). Tokeniser ideas follow Prism/highlight.js token
+  classes; no code from them was copied (not read line by line; see REFERENCES).
+- **Landscape, horizontal scrolling and a code font choice are still not implemented.** `TextViewer` soft-wraps, so
+  horizontal scrolling would need a custom widget (a scroll-pane over a `TextWidget` per line plus gestures), which is
+  a larger piece of UI that I did not write without a device to test gestures on. Rotation belongs to KOReader's own
+  screen-rotation setting. The monospace face and size are TextViewer's own (size in its menu).
+- **Old downloads:** recovery from the EPUB works for every block the EPUB renders as `<pre>`. It cannot recover the
+  exact bytes when the old Markdown renderer treated a block differently (for example blocks inside lists), and the
+  original line breaks inside `<pre>` are those the engine saved; the view says "recovered". Run in automated tests
+  only, not yet in the emulator.
 - Re-generating an EPUB (download again) after changing the *Smart code formatting* switch replaces the file; KOReader keeps
   highlights and position in the `.sdr` folder by file path, so they normally survive, but this has not been tested.
 

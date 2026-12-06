@@ -21,7 +21,8 @@ function CodeViewer.columns()
         local Screen = require("device").screen
         local TextWidget = require("ui/widget/textwidget")
         local size = 16
-        local saved = G_reader_settings and G_reader_settings:readSetting("textviewer_text_types")
+        local settings = rawget(_G, "G_reader_settings")
+        local saved = settings and settings:readSetting("textviewer_text_types")
         if type(saved) == "table" and type(saved.code) == "table" and tonumber(saved.code.font_size) then
             size = tonumber(saved.code.font_size)
         end
@@ -31,7 +32,10 @@ function CodeViewer.columns()
         if tw.free then tw:free() end
         if not char_w or char_w <= 0 then return nil end
         local avail = Screen:getWidth() - Screen:scaleBySize(30) - Screen:scaleBySize(36)
-        return math.floor(avail / char_w)
+        -- Safety margin: TextViewer's own wrapping must never trigger (it breaks at word boundaries without a
+        -- marker, which would look like a new line). Observed in the emulator: the pane holds ~2-3 fewer
+        -- columns than width/char_w.
+        return math.floor(avail / char_w) - 3
     end)
     if ok and type(cols) == "number" and cols >= 16 and cols <= 200 then return cols end
     return DEFAULT_COLUMNS
