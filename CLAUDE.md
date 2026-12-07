@@ -64,8 +64,9 @@ Official `v0.3.1` (same code, release/0.3.1) is prepared; its tag needs the owne
 ## Work in progress (branches, not released)
 `feature/smart-code-reader` (Smart Code Reader; docs/SMART_CODE_READER.md; draft PR #1) and `feature/multi-provider`
 (sources UI; draft PR #2). Both run in the KOReader emulator (WSL2, `scripts/run-emulator.sh`; screenshots in
-`docs/screenshots/`) and are NOT tested on a Kindle. `release/0.3.2-rc.1` holds the Smart Code Reader pre-release
-(prepared, no tag; the tag needs the owner's go-ahead). State of every branch: `docs/BRANCH_STRATEGY.md`.
+`docs/screenshots/`) and are NOT tested on a Kindle. Smart Code Reader pre-releases: `v0.3.2-rc.1` (published
+pre-release, installed on the Kindle by OTA) and `v0.3.2-rc.2` (`release/0.3.2-rc.2`: notes before payloads, git diffs,
+file:line:col listings; tag created only with the owner's go-ahead, not yet tested on the Kindle). State of every branch: `docs/BRANCH_STRATEGY.md`.
 Design rules: `docs/DESIGN_SYSTEM.md`. Never use `Blitbuffer.gray()` (inverted scale).
 
 ## Next steps
