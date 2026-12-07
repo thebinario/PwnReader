@@ -420,3 +420,70 @@ describe("Notes and comments before the payload", function()
         eq(#blocks, 1); eq(blocks[1].lang, "json"); eq(blocks[1].text, md("Response:", JSON_BODY))
     end)
 end)
+
+describe("git diffs (additions and removals)", function()
+    local D = require("pwnreader/domain/language_detector")
+    local H = require("pwnreader/domain/syntax_highlight")
+    local CB = require("pwnreader/domain/code_blocks")
+    local DIFF = md("diff --git a/lib/A.php b/lib/A.php", "index 83db48f..bf2a3c1 100644", "--- a/lib/A.php", "+++ b/lib/A.php",
+        "@@ -41,7 +41,9 @@ class A {", "     public function getOwnerId(int $id): string {",
+        "-        $ownerId = $this->getOwnerId();", "+        $this->accessManager->checkPermissions($id, true);",
+        "+        $ownerId = $this->accessManager->getOwnerId($id);", "     }")
+
+    it("is declared or detected from git/hunk/file-pair headers, never from a bare +/- list", function()
+        eq((D.detect("diff", "x")), "diff"); eq((D.detect("patch", "x")), "diff"); eq((D.detect("diff title=x", "x")), "diff")
+        eq((D.guess(DIFF)), "diff")
+        eq((D.guess(md("--- a/x", "+++ b/x", "@@ -1 +1 @@", "-a", "+b"))), "diff")
+        eq((D.guess(md("@@ -1,3 +1,4 @@", " keep", "+new"))), "diff")
+        eq((D.guess(md("Fix applied:", "diff --git a/x b/x", "--- a/x", "+++ b/x", "-a", "+b"))), "diff")
+        eq((D.guess(md("- item one", "- item two", "+ plus item"))), "text", "a markdown list is not a diff")
+        eq((D.guess(md("--- title ---", "some text"))), "text")
+        eq((D.detect("git", md("git commit -m x"))) ~= "diff", true, "```git is a command, not a diff")
+    end)
+
+    it("extracts diff blocks with the exact text", function()
+        local blocks = CB.extract(md("```diff", "-old", "+new", " same", "```"))
+        eq(#blocks, 1); eq(blocks[1].lang, "diff"); eq(blocks[1].text, md("-old", "+new", " same"))
+    end)
+
+    it("keeps the sign on wrapped continuation rows so a removal never looks like an addition or context", function()
+        local long = "-" .. string.rep("a", 60)
+        local r = Format.render(md("@@ -1 +1 @@", long, "+" .. string.rep("b", 60), " " .. string.rep("c", 60), "--- a/x"),
+            { wrap = true, width = 30, numbers = true, diff = true })
+        local text = {}
+        for _, row in ipairs(r.rows) do text[#text + 1] = row.text end
+        local joined = table.concat(text, NL)
+        contains(joined, "-" .. Format.WRAP_MARK); contains(joined, "+" .. Format.WRAP_MARK); contains(joined, " " .. Format.WRAP_MARK)
+        for _, row in ipairs(r.rows) do
+            if row.n == nil then
+                local first = row.text:sub(1, 1)
+                truthy(first == "-" or first == "+" or first == " ", "continuation starts with its sign: " .. row.text)
+            end
+        end
+        -- numbering still counts original lines; the plain render is unchanged without the diff flag
+        eq(r.original_lines, 5)
+        local plain = Format.render(long, { wrap = true, width = 30 })
+        eq(plain.rows[2].text:sub(1, #Format.WRAP_MARK), Format.WRAP_MARK)
+    end)
+
+    it("view: Original is untouched and the view only differs by wrapping marks", function()
+        local Service = require("pwnreader/services/code_block_service")
+        local svc = Service.new({ storage = nil, prefs = { get = function() return {} end } })
+        local block = { lang = "diff", text = DIFF, index = 1 }
+        local view, info = svc:view(block, { width = 100 })
+        contains(view, "-        $ownerId = $this->getOwnerId();"); contains(view, "+        $ownerId = $this->accessManager")
+        eq(info.reformatted, false)
+        eq(select(2, svc:view(block, { original = true, width = 100 })).reformatted, false)
+        eq(Service.label("diff"), "Diff"); eq(Service.extension("diff"), "diff")
+        eq(block.text, DIFF)
+    end)
+
+    it("emphasis: added lines and headers bold, removed lines grey italic, context plain; text unchanged", function()
+        local function cls(line) local o = {} for _, s in ipairs(H.line("diff", line)) do o[#o + 1] = (s.cls or "-") .. ":" .. s.text end return table.concat(o, "|") end
+        eq(cls("+added"), "k:+added"); eq(cls("-removed"), "c:-removed"); eq(cls(" context"), "-: context")
+        eq(cls("@@ -1 +1 @@"), "k:@@ -1 +1 @@"); eq(cls("--- a/x"), "k:--- a/x"); eq(cls("diff --git a/x b/x"), "k:diff --git a/x b/x")
+        truthy(H.segmenter("diff"))
+        local html = H.toHtml(Format.render(DIFF, { diff = true, segmenter = H.segmenter("diff") }).rows, 0)
+        contains(html, "<b>+        $this-&gt;accessManager"); contains(html, "<i>")
+    end)
+end)

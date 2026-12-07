@@ -27,6 +27,10 @@ versioning: [SemVer](https://semver.org/).
   a fresh Discover). Disabled outside PwnReader reports. Verified in the emulator.
 
 ### Fixed
+- Git diffs: `diff`/`patch` blocks (declared, or detected from git/hunk/file headers) get their own language ("Diff"),
+  keep the `+`/`-` signs and show them on wrapped continuation rows too; optional bold/italic emphasis for added/removed
+  lines. Offline copies saved by an older version are classified again when opened (a declared `diff` used to end up as
+  "TypeScript"); their text is untouched. Verified in the emulator on report 4084889.
 - Blocks that start with notes or comments before the payload ("Response:", "# output", "Note: ...") are now recognised:
   the payload (JSON/HTTP/XML) decides the language and is formatted, the notes are kept as they are. Unit-tested only.
 - Coming back from a report: closing a report opened from the PwnReader screen returns to the same tab, filters, loaded

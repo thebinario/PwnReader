@@ -248,20 +248,28 @@ function F.render(text, opts)
     local segmenter = opts.segmenter
     for idx, line in ipairs(src) do
         line = line:gsub("\t", tab)
-        local piece_len = math.max(avail - #F.WRAP_MARK, 8)
+        -- Diffs: a wrapped added/removed line keeps its +/- in front of the continuation mark, so a continuation of
+        -- a removed line can never be mistaken for context or an addition.
+        local wrap_mark = F.WRAP_MARK
+        if opts.diff then
+            local sign = line:match("^([+-])")
+            if sign and not line:match("^%-%-%- ") and not line:match("^%+%+%+ ") then wrap_mark = sign .. F.WRAP_MARK
+            else wrap_mark = " " .. F.WRAP_MARK end
+        end
+        local piece_len = math.max(avail - #wrap_mark, 8)
         local needs_wrap = opts.wrap and #line > avail
         if not segmenter and not needs_wrap then
             rows[#rows + 1] = { n = idx, text = line }
         elseif not segmenter then
             for p, piece in ipairs(chunks(line, piece_len)) do
-                rows[#rows + 1] = { n = p == 1 and idx or nil, text = (p > 1 and F.WRAP_MARK or "") .. piece }
+                rows[#rows + 1] = { n = p == 1 and idx or nil, text = (p > 1 and wrap_mark or "") .. piece }
             end
         else
             -- styled: split the line's segments across rows of at most piece_len characters (first row: avail)
             local cur, count, limit, first = {}, 0, needs_wrap and piece_len or math.huge, true
             local function flush()
                 local parts, segs = {}, {}
-                if not first then segs[1] = { text = F.WRAP_MARK }; parts[1] = F.WRAP_MARK end
+                if not first then segs[1] = { text = wrap_mark }; parts[1] = wrap_mark end
                 for _, s in ipairs(cur) do parts[#parts + 1] = s.text; segs[#segs + 1] = s end
                 rows[#rows + 1] = { n = first and idx or nil, text = table.concat(parts), segs = segs }
                 cur, count, first, limit = {}, 0, false, piece_len

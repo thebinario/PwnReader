@@ -7,7 +7,7 @@ local Json = require("pwnreader/core/json")
 local D = {}
 
 D.LANGUAGES = { "python", "javascript", "typescript", "php", "go", "java", "cpp", "c", "bash", "powershell",
-    "sql", "http", "json", "xml", "html", "yaml", "terminal", "text" }
+    "sql", "http", "json", "xml", "html", "yaml", "terminal", "diff", "text" }
 local KNOWN = {}
 for _, l in ipairs(D.LANGUAGES) do KNOWN[l] = true end
 
@@ -18,7 +18,7 @@ local ALIASES = {
     ["c++"] = "cpp", cc = "cpp", cxx = "cpp", ["h"] = "c", yml = "yaml", htm = "html", xhtml = "html",
     request = "http", response = "http", httpie = "http", golang = "go", jsonc = "json", json5 = "json",
     plaintext = "text", txt = "text", plain = "text", none = "text", output = "terminal", log = "terminal",
-    mysql = "sql", postgresql = "sql", sqlite = "sql", svg = "xml", rss = "xml",
+    patch = "diff", udiff = "diff", mysql = "sql", postgresql = "sql", sqlite = "sql", svg = "xml", rss = "xml",
 }
 
 -- Normalise a declared language token ("```Python title=x") to one of D.LANGUAGES, or nil when unknown.
@@ -99,7 +99,7 @@ function D.guess(text)
     local pre, body = D.splitPreamble(text)
     if pre then
         local lang, confidence = D.guess(body)
-        if lang == "json" or lang == "http" then if confidence == "high" then return lang, "high" end
+        if lang == "json" or lang == "http" or lang == "diff" then if confidence == "high" then return lang, "high" end
         elseif lang == "xml" or lang == "html" then return lang, "high" end
     end
     local sample = #text > 20000 and text:sub(1, 20000) or text
@@ -110,6 +110,13 @@ function D.guess(text)
     -- HTTP request / response
     local method = trimmed:match("^(%u+)%s+%S+%s+HTTP/[%d%.]+%s*$")
     if (method and HTTP_METHODS[method]) or trimmed:match("^HTTP/[%d%.]+%s+%d%d%d") then return "http", "high" end
+
+    -- Unified diff / git patch: a git header, a hunk header, or a ---/+++ file pair. (A bare list of +/- lines is not
+    -- guessed: it is indistinguishable from a Markdown list; declare it as diff in the source.)
+    for i, l in ipairs(ls) do
+        if l:match("^diff %-%-git ") or l:match("^@@ %-%d+,?%d* %+%d+,?%d* @@") then return "diff", "high" end
+        if l:match("^%-%-%- %S") and (ls[i + 1] or ""):match("^%+%+%+ %S") then return "diff", "high" end
+    end
 
     -- JSON (valid), tried before anything that looks at braces
     if trimmed:match("^[%[{]") and #sample < 400000 then

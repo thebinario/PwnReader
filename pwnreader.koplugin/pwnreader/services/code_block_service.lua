@@ -17,10 +17,10 @@ Service.__index = Service
 local MAX_SIDECAR_BYTES = 1536 * 1024
 local EXTENSIONS = { python = "py", javascript = "js", typescript = "ts", php = "php", go = "go", java = "java",
     cpp = "cpp", c = "c", bash = "sh", powershell = "ps1", sql = "sql", http = "http", json = "json",
-    xml = "xml", html = "html", yaml = "yaml", terminal = "txt", text = "txt" }
+    xml = "xml", html = "html", yaml = "yaml", terminal = "txt", diff = "diff", text = "txt" }
 local LABELS = { cpp = "C++", c = "C", php = "PHP", sql = "SQL", http = "HTTP", json = "JSON", xml = "XML",
     html = "HTML", yaml = "YAML", javascript = "JavaScript", typescript = "TypeScript", powershell = "PowerShell",
-    bash = "Bash", python = "Python", go = "Go", java = "Java", terminal = "Terminal", text = "Plain text" }
+    bash = "Bash", python = "Python", go = "Go", java = "Java", terminal = "Terminal", diff = "Diff", text = "Plain text" }
 
 function Service.label(lang) return LABELS[lang] or "Plain text" end
 function Service.extension(lang) return EXTENSIONS[lang] or "txt" end
@@ -63,9 +63,17 @@ function Service:loadBlocks(report_id)
         for i, b in ipairs(doc.blocks) do
             if i > CodeBlocks.MAX_BLOCKS then break end
             if type(b) == "table" and type(b.text) == "string" then
-                out[#out + 1] = { index = #out + 1, lang = type(b.lang) == "string" and b.lang or "text",
+                local block = { index = #out + 1, lang = type(b.lang) == "string" and b.lang or "text",
                     lang_source = b.lang_source, declared = b.declared, text = b.text, first_line = tonumber(b.first_line),
                     line_count = tonumber(b.line_count) or 0, truncated = b.truncated, recovered = b.recovered == true or nil }
+                -- Offline copies saved by an older version may carry a language the current detector knows better
+                -- (a newly supported declared language such as `diff`, improved heuristics): classify again from the
+                -- saved declaration and text. The text itself is never touched.
+                if not block.recovered then
+                    local lang, source = Detector.detect(block.declared, block.text)
+                    block.lang, block.lang_source = lang, source
+                end
+                out[#out + 1] = block
             end
         end
     end
@@ -160,7 +168,7 @@ function Service:view(block, opts)
     local prefs = self.prefs and self.prefs:get() or {}
     local text, numbers = prepare(block, prefs, opts.original)
     local rendered = Format.render(text, { numbers = numbers, wrap = prefs.code_wrap ~= false,
-        width = opts.width or 38 })
+        width = opts.width or 38, diff = block.lang == "diff" })
     local pretty = (not opts.original) and text ~= block.text
     return rendered.text, { lines = rendered.original_lines, reformatted = pretty }
 end
@@ -174,7 +182,7 @@ function Service:viewHtml(block, opts)
     if not segmenter then return nil end
     local text, numbers = prepare(block, prefs, opts.original)
     local rendered = Format.render(text, { numbers = numbers, wrap = prefs.code_wrap ~= false,
-        width = opts.width or 38, segmenter = segmenter })
+        width = opts.width or 38, segmenter = segmenter, diff = block.lang == "diff" })
     return Highlight.toHtml(rendered.rows, numbers and rendered.gutter or 0)
 end
 

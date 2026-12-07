@@ -45,6 +45,15 @@ function H.line(lang, line)
         if last and last.cls == cls then last.text = last.text .. text else segs[#segs + 1] = { text = text, cls = cls } end
     end
 
+    if lang == "diff" then
+        -- bold = added lines and headers, grey italic = removed; context plain. The +/- sign carries the meaning too.
+        if line:match("^@@") or line:match("^diff ") or line:match("^index ") or line:match("^%-%-%- ") or line:match("^%+%+%+ ") then
+            add(line, "k")
+        elseif line:sub(1, 1) == "+" then add(line, "k")
+        elseif line:sub(1, 1) == "-" then add(line, "c")
+        else add(line) end
+        return segs
+    end
     if lang == "http" then
         local name, rest = line:match("^([%w%-]+)(:.*)$")
         if name then add(name, "k"); add(rest) return segs end
@@ -107,7 +116,7 @@ end
 
 -- Plain-text fallback segmenter: a single unstyled segment.
 function H.segmenter(lang)
-    if not LANGS[lang] and lang ~= "http" and lang ~= "xml" and lang ~= "html" then return nil end
+    if not LANGS[lang] and lang ~= "http" and lang ~= "xml" and lang ~= "html" and lang ~= "diff" then return nil end
     return function(line) return H.line(lang, line) end
 end
 

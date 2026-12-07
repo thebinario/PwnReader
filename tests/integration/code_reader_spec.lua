@@ -180,3 +180,15 @@ describe("Old downloads: code blocks recovered from the existing EPUB", function
         contains(stubs.last("textviewer").title, "recovered")
     end)
 end)
+
+describe("Offline blocks saved by an older version", function()
+    it("are classified again with the current detector (declared diff, no longer 'typescript'), text untouched", function()
+        stubs.install()
+        local app = newApp()
+        local text = "-        $a = 1;\n+            $b = 2;\n     same"
+        assert(app.code:saveBlocks("7777", { { index = 1, lang = "typescript", lang_source = "detected", declared = "diff",
+            text = text, first_line = 1, line_count = 3 } }))
+        local blocks = app.code:loadBlocks("7777")
+        eq(blocks[1].lang, "diff"); eq(blocks[1].lang_source, "declared"); eq(blocks[1].text, text)
+    end)
+end)
