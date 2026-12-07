@@ -332,6 +332,32 @@ describe("file:line listing view (grep -n style)", function()
             "lib/Other.php",
             " 7  }"))
     end)
+    it("understands file:line:column, the ':' separator of grep -n and compiler output", function()
+        eq(Format.listing(md(
+            "src/app.js:12:5:     const a = 1;",
+            "src/app.js:13:9:         if (a) {",
+            "src/app.js:140:1:     }")),
+            md("src/app.js", " 12:5  const a = 1;", " 13:9      if (a) {", "140:1  }"))
+        -- grep -n: "file:LINE:" then the line with its own indentation
+        eq(Format.listing(md("lib/A.php:41:    public function f() {", "lib/A.php:42:        return 1;", "lib/A.php:43:    }")),
+            md("lib/A.php", "41  public function f() {", "42      return 1;", "43  }"))
+        -- compiler style: the text after the position is a message, not code
+        eq(Format.listing(md("main.c:10:3: error: x undeclared", "main.c:11:7: warning: unused y", "util.c:2:1: note: here")),
+            md("main.c", "10:3  error: x undeclared", "11:7  warning: unused y", "util.c", " 2:1  note: here"))
+    end)
+    it("accepts references that are only file:line (no code after them)", function()
+        eq(Format.listing(md("lib/A.php:41", "lib/A.php:57", "lib/B.php:3:9", "lib/B.php:10")),
+            md("lib/A.php", " 41", " 57", "lib/B.php", "3:9", " 10"))
+        -- mixed: some lines with code, some bare references
+        eq(Format.listing(md("lib/A.php:41   foo();", "lib/A.php:57", "lib/A.php:60   bar();")),
+            md("lib/A.php", "41  foo();", "57", "60  bar();"))
+        -- host:port is not a source reference
+        eq(Format.listing(md("example.com:8080", "api.example.org:443", "db.internal.net:5432")), nil)
+        eq(Format.listing(md("a.php:1", "b.php:2")), nil, "still needs three")
+    end)
+    it("does not accept a number glued to code", function()
+        eq(Format.listing(md("a.php:41foo", "a.php:42bar", "a.php:43baz")), nil)
+    end)
     it("does not touch ordinary code, URLs with ports, or short/mixed text", function()
         eq(Format.listing(md("def f():", "    return 1", "x = 2")), nil)
         eq(Format.listing(md("see http://example.com:8080/x", "and host.local:22  ssh", "foo.bar:3 x")), nil)
@@ -430,13 +456,33 @@ describe("git diffs (additions and removals)", function()
         "-        $ownerId = $this->getOwnerId();", "+        $this->accessManager->checkPermissions($id, true);",
         "+        $ownerId = $this->accessManager->getOwnerId($id);", "     }")
 
-    it("is declared or detected from git/hunk/file-pair headers, never from a bare +/- list", function()
+    it("a bare sequence of removed and added lines is a commit's change, even without headers", function()
+        local seq = md("- test123", "+ test321", "- testzzz123", "+ testxxx321", "+ asd", "- dsad", "- asdasd", "+ fgdfsg")
+        eq((D.guess(seq)), "diff"); eq((D.detect(nil, seq)), "diff")
+        eq(select(2, D.detect(nil, seq)), "detected")
+        eq((D.guess(md("-old line", "+new line"))), "diff", "no space after the sign, one change")
+        eq((D.guess(md("-a", "+b", " context", "-c", "+d", " more context"))), "diff", "context lines allowed")
+        local blocks = CB.extract(md("```", "- test123", "+ test321", "```"))
+        eq(blocks[1].lang, "diff"); eq(blocks[1].text, md("- test123", "+ test321"))
+        -- notes before it still work
+        eq((D.guess(md("Fix:", "- test123", "+ test321"))), "diff")
+    end)
+
+    it("does not take lists, xtrace, option lists or prose for a diff (both signs are required)", function()
+        eq((D.guess(md("- item one", "- item two", "- item three"))), "text", "list of dashes only")
+        eq((D.guess(md("+ cd /tmp", "+ ls -l", "+ echo done"))), "text", "xtrace only has +")
+        eq((D.guess(md("-rw-r--r-- 1 root root 12 a", "-rw-r--r-- 1 root root 12 b", "-rw-r--r-- 1 root root 9 c"))) ~= "diff", true)
+        eq((D.guess(md("--verbose", "--output x", "-h"))) ~= "diff", true, "option list")
+        eq((D.guess(md("- one", "+ two", "this is a long prose sentence", "another prose sentence here", "and a third one", "and a fourth one"))) ~= "diff", true, "signed lines under 60%")
+        eq((D.guess(md("name: x", "items:", "  - a", "  - b"))) ~= "diff", true, "yaml list")
+    end)
+
+    it("is declared or detected from git/hunk/file-pair headers", function()
         eq((D.detect("diff", "x")), "diff"); eq((D.detect("patch", "x")), "diff"); eq((D.detect("diff title=x", "x")), "diff")
         eq((D.guess(DIFF)), "diff")
         eq((D.guess(md("--- a/x", "+++ b/x", "@@ -1 +1 @@", "-a", "+b"))), "diff")
         eq((D.guess(md("@@ -1,3 +1,4 @@", " keep", "+new"))), "diff")
         eq((D.guess(md("Fix applied:", "diff --git a/x b/x", "--- a/x", "+++ b/x", "-a", "+b"))), "diff")
-        eq((D.guess(md("- item one", "- item two", "+ plus item"))), "text", "a markdown list is not a diff")
         eq((D.guess(md("--- title ---", "some text"))), "text")
         eq((D.detect("git", md("git commit -m x"))) ~= "diff", true, "```git is a command, not a diff")
     end)

@@ -27,6 +27,11 @@ versioning: [SemVer](https://semver.org/).
   a fresh Discover). Disabled outside PwnReader reports. Verified in the emulator.
 
 ### Fixed
+- Code with location references: `file:line:column` (compiler/ripgrep style), the `file:line:` separator of `grep -n`
+  and references that are only `file:line` (no code after them) are tidied into a `LINE[:COL]` column under a file
+  header. Host:port text and `file:41code` are not taken for references. Unit-tested only.
+- A bare sequence of removed (`-`) and added (`+`) lines is recognised as a commit's change (Diff) even without git
+  headers; both signs are required, so dash lists, shell xtrace and option lists are unaffected. Unit-tested only.
 - Git diffs: `diff`/`patch` blocks (declared, or detected from git/hunk/file headers) get their own language ("Diff"),
   keep the `+`/`-` signs and show them on wrapped continuation rows too; optional bold/italic emphasis for added/removed
   lines. Offline copies saved by an older version are classified again when opened (a declared `diff` used to end up as

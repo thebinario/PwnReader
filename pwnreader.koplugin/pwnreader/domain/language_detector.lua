@@ -111,12 +111,25 @@ function D.guess(text)
     local method = trimmed:match("^(%u+)%s+%S+%s+HTTP/[%d%.]+%s*$")
     if (method and HTTP_METHODS[method]) or trimmed:match("^HTTP/[%d%.]+%s+%d%d%d") then return "http", "high" end
 
-    -- Unified diff / git patch: a git header, a hunk header, or a ---/+++ file pair. (A bare list of +/- lines is not
-    -- guessed: it is indistinguishable from a Markdown list; declare it as diff in the source.)
+    -- Unified diff / git patch: a git header, a hunk header, or a ---/+++ file pair.
     for i, l in ipairs(ls) do
         if l:match("^diff %-%-git ") or l:match("^@@ %-%d+,?%d* %+%d+,?%d* @@") then return "diff", "high" end
         if l:match("^%-%-%- %S") and (ls[i + 1] or ""):match("^%+%+%+ %S") then return "diff", "high" end
     end
+    -- A bare sequence of removed (-) and added (+) lines is a commit's change even without any header
+    -- ("- old" / "+ new", with or without a space after the sign). Needs BOTH signs, so a Markdown/YAML list of "-"
+    -- items, shell xtrace ("+ cmd") or "-rw-r--r--" listings alone never qualify, and the signed lines must make up at
+    -- least 60% of the non-blank lines (the rest may be context lines).
+    local plus, minus, nonblank = 0, 0, 0
+    for _, l in ipairs(ls) do
+        if l:match("%S") then
+            nonblank = nonblank + 1
+            local sign = l:sub(1, 1)
+            if sign == "+" and not l:match("^%+%+") then plus = plus + 1
+            elseif sign == "-" and not l:match("^%-%-") then minus = minus + 1 end
+        end
+    end
+    if plus >= 1 and minus >= 1 and (plus + minus) * 5 >= nonblank * 3 then return "diff", "high" end
 
     -- JSON (valid), tried before anything that looks at braces
     if trimmed:match("^[%[{]") and #sample < 400000 then

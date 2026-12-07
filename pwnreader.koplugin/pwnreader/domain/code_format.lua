@@ -173,32 +173,51 @@ end
 -- moves into a right-aligned number column, the file name becomes a header when it changes, and the whitespace the
 -- prefix added (the smallest indent among the listing lines) is removed. Returns the new text, or nil when the block
 -- is not such a listing (needs >= 3 matching lines and >= 70% of the non-empty lines).
+--
+-- Accepted references: `file:LINE`, `file:LINE:COL`, with the code after whitespace or after a `:` separator (grep -n,
+-- compiler/ripgrep `--column` output). A reference WITHOUT code ("lib/A.php:41" alone on a line) counts only when the
+-- file has a source-code extension, so `example.com:8080` or `host.org:443` are never taken for one. The number column
+-- shows `LINE` or `LINE:COL`.
 F.MAX_LISTING_BYTES = 256 * 1024
+local CODE_EXT = {}
+for e in ([[php py js mjs jsx ts tsx go java kt c h cc cpp cxx hpp cs rb rs swift sh bash zsh ps1 pl pm lua sql html htm
+    xml yml yaml json css scss vue erb twig phtml inc jsp asp aspx m mm scala dart ex exs]]):gmatch("%S+") do CODE_EXT[e] = true end
+
 function F.listing(text)
     if type(text) ~= "string" or #text > F.MAX_LISTING_BYTES then return nil end
     local lines, parsed, matching, nonempty = {}, {}, 0, 0
     for l in (text .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = (l:gsub("\r$", "")) end
     if #lines > 1 and lines[#lines] == "" then lines[#lines] = nil end
-    local min_ws, max_num = math.huge, 0
+    local min_ws, max_label = math.huge, 0
     for i, l in ipairs(lines) do
         if l:match("%S") then nonempty = nonempty + 1 end
-        local file, num, ws, code = l:match("^([%w_%./%-%+@]+%.[%w_]+):(%d+)(%s*)(.*)$")
-        if file and #num <= 7 and (code ~= "" or #ws > 0) then
-            parsed[i] = { file = file, num = num, ws = ws, code = code }
-            matching = matching + 1
-            if code ~= "" and #ws < min_ws then min_ws = #ws end
-            if #num > max_num then max_num = #num end
+        local file, ext, num, rest = l:match("^([%w_%./%-%+@]+%.([%w_]+)):(%d+)(.*)$")
+        if file and #num <= 7 and (rest == "" or rest:match("^[:%s]")) then
+            -- optional column: `:COL` followed by `:`, whitespace or the end of the line
+            local col, after = rest:match("^:(%d+)(.*)$")
+            if col and #col <= 5 and (after == "" or after:match("^[:%s]")) then rest = after else col = nil end
+            local sep, ws, code = rest:match("^(:?)(%s*)(.*)$")
+            local ok
+            if code ~= "" then ok = (sep ~= "" or #ws > 0) -- code needs a separator so "file:41foo" is not a match
+            else ok = CODE_EXT[ext:lower()] == true end    -- a bare reference needs a source-code extension
+            if ok then
+                parsed[i] = { file = file, label = col and (num .. ":" .. col) or num, ws = ws, code = code }
+                matching = matching + 1
+                if code ~= "" and #ws < min_ws then min_ws = #ws end
+                if #parsed[i].label > max_label then max_label = #parsed[i].label end
+            end
         end
     end
-    if matching < 3 or matching < 0.7 * nonempty or min_ws == math.huge then return nil end
+    if matching < 3 or matching < 0.7 * nonempty then return nil end
+    if min_ws == math.huge then min_ws = 0 end -- only bare references: nothing to de-indent
     local out, current_file = {}, nil
-    local pad = (" "):rep(max_num + 2)
+    local pad = (" "):rep(max_label + 2)
     for i, l in ipairs(lines) do
         local p = parsed[i]
         if p then
             if p.file ~= current_file then out[#out + 1] = p.file; current_file = p.file end
             local body = p.code ~= "" and (p.ws:sub(min_ws + 1) .. p.code) or ""
-            out[#out + 1] = string.format("%" .. max_num .. "s  ", p.num) .. body
+            out[#out + 1] = (string.format("%" .. max_label .. "s", p.label) .. (body ~= "" and "  " .. body or ""))
         else
             out[#out + 1] = l ~= "" and (pad .. l) or ""
         end
