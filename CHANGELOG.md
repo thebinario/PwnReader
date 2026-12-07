@@ -5,6 +5,54 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Smart Code Reader (branch `feature/smart-code-reader`): fenced code blocks are detected with a local language
+  detector, labelled in new EPUBs (`PYTHON · 4 lines`), and can be opened one by one in a Code Viewer
+  (report details -> Code blocks) with numbered lines, marked visual wrapping, JSON/HTTP-body re-indenting,
+  Original/Formatted switch, block navigation and export of the original. Originals are kept offline in
+  `<id>.code.json`. Settings: PwnReader > Settings > Code & Technical Content. See `docs/SMART_CODE_READER.md`.
+- Indented (4-space/tab) Markdown code blocks, detected conservatively (never inside paragraphs or lists).
+- Display-only XML/HTML re-indent (only whitespace between tags changes; gives up on odd input).
+- Optional monochrome emphasis (bold keywords, grey italic comments) through TextViewer's HTML mode; off by default.
+- Reports downloaded before this feature: their code blocks are recovered from the saved EPUB the first time they are
+  opened (marked "recovered"); nothing is removed or re-downloaded.
+- Developer tooling: `scripts/setup-dev.sh`, `install-local.sh`, `run-emulator.sh`, `test.sh` (KOReader emulator
+  at 600x800 on Linux/WSL2), plus screenshots in `docs/screenshots/smart-code-reader/`.
+- `docs/DESIGN_SYSTEM.md`.
+
+### Added (reader)
+- "Back to report list" while reading a PwnReader report: reader menu (Tools > More tools > PwnReader > Back to report
+  list) and a gesture/shortcut action "PwnReader: back to report list" (Settings > Taps and gestures > Reader, KOReader
+  `Dispatcher`). It closes the report and brings the PwnReader screen back (the same one the report was opened from, or
+  a fresh Discover). Disabled outside PwnReader reports. Verified in the emulator.
+
+### Fixed
+- Code with location references: `file:line:column` (compiler/ripgrep style), the `file:line:` separator of `grep -n`
+  and references that are only `file:line` (no code after them) are tidied into a `LINE[:COL]` column under a file
+  header. Host:port text and `file:41code` are not taken for references. Unit-tested only.
+- A bare sequence of removed (`-`) and added (`+`) lines is recognised as a commit's change (Diff) even without git
+  headers; both signs are required, so dash lists, shell xtrace and option lists are unaffected. Unit-tested only.
+- Git diffs: `diff`/`patch` blocks (declared, or detected from git/hunk/file headers) get their own language ("Diff"),
+  keep the `+`/`-` signs and show them on wrapped continuation rows too; optional bold/italic emphasis for added/removed
+  lines. Offline copies saved by an older version are classified again when opened (a declared `diff` used to end up as
+  "TypeScript"); their text is untouched. Verified in the emulator on report 4084889.
+- Blocks that start with notes or comments before the payload ("Response:", "# output", "Note: ...") are now recognised:
+  the payload (JSON/HTTP/XML) decides the language and is formatted, the notes are kept as they are. Unit-tested only.
+- Coming back from a report: closing a report opened from the PwnReader screen returns to the same tab, filters, loaded
+  rows and page (no new request). Before, the screen stayed closed and the user had to reopen PwnReader. Verified in the emulator.
+- `file:line` code listings (grep -n style, e.g. report 4084889) looked unindented because the location prefix shifted
+  every line by a different amount. The Code Viewer now shows the source line numbers in a column, the file name as a
+  header and the real relative indentation (display only; Original shows the text as saved; switch in Settings).
+- Code in new EPUBs was hyphenated by the reader engine and the language label could be orphaned at a page end
+  (found by running the real engine).
+- The Code Viewer's wrapping width is measured from the real monospace face with a safety margin, so TextViewer never
+  re-wraps a line without a marker.
+
+### Validation
+- Implemented; 278 automated Lua tests pass. Run in the KOReader 2026.07.1 emulator (Linux, 600x800) on real
+  HackerOne reports (Code Viewer, EPUB rendering, export, offline originals, old-download recovery).
+  NOT tested on a physical Kindle.
+
 ## [0.3.1] - 2026-12-06 (Minimalist Security Library interface)
 
 Official release of the interface introduced in the 0.3.1 pre-releases. Code identical to 0.3.1-rc.3 apart from the version.

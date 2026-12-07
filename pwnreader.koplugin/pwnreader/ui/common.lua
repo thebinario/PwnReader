@@ -47,8 +47,14 @@ end
 
 -- Set by the full-screen shell while it is open, so it closes before a book replaces the screen.
 Common.before_book = nil
+-- Set by the shell with it: rebuilds the screen the user came from (same tab, filters, loaded rows and page).
+Common.resume = nil
+-- Consumed by PwnReader:onCloseDocument: when the report is closed, the shell comes back where the user left it.
+Common.pending_return = nil
 
 function Common.openBook(plugin, path, before_open)
+    -- Only when the shell was open and no other book is being read (switching documents would put the shell on top of it).
+    Common.pending_return = (Common.before_book and Common.resume and not (plugin.ui and plugin.ui.document)) and Common.resume or nil
     if Common.before_book then Common.before_book() end
     if before_open then before_open() end
     local ReaderUI = require("apps/reader/readerui")

@@ -12,9 +12,23 @@ local PwnReader = WidgetContainer:extend{
     is_doc_only = false,
 }
 
+-- Gesture/shortcut action (Settings > Taps and gestures > Reader): leave the report and return to the list.
+function PwnReader:onDispatcherRegisterActions()
+    local ok, Dispatcher = pcall(require, "dispatcher")
+    if ok and Dispatcher.registerAction then
+        Dispatcher:registerAction("pwnreader_back_to_list", {
+            category = "none", event = "PwnReaderBackToList", title = _("PwnReader: back to report list"), reader = true })
+    end
+end
+
+function PwnReader:onPwnReaderBackToList()
+    return require("pwnreader/ui/back").go(self.ui, self)
+end
+
 function PwnReader:init()
     local App = require("pwnreader/app")
     App.setPluginDir(self.path)
+    self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
     -- Once per KOReader process: migrate data, confirm a finished update, optional silent check.
     local message = App.startup()
@@ -47,6 +61,19 @@ local function guardAll(items)
     return items
 end
 
+-- Smart Code Reader switches (preferences.json, outside the plugin folder).
+local function codeSetting(text, key)
+    return {
+        text = text,
+        keep_menu_open = true,
+        checked_func = function() return require("pwnreader/app").get().prefs:get()[key] end,
+        callback = function()
+            local ok, err = require("pwnreader/app").get().prefs:toggle(key)
+            if not ok then require("pwnreader/ui/common").showError(err) end
+        end,
+    }
+end
+
 local function settingItem(text, key)
     return {
         text = text,
@@ -58,6 +85,31 @@ local function settingItem(text, key)
             if not ok then require("pwnreader/ui/common").showError(err) end
         end,
     }
+end
+
+-- Back to the list: when a report opened from the PwnReader screen is closed, bring the same screen back (same tab,
+-- filters, loaded rows and page). KOReader shows its file manager after the reader closes, so wait for it; the
+-- file manager has its own PwnReader instance (the reader's is being destroyed).
+function PwnReader:onCloseDocument()
+    local Common = require("pwnreader/ui/common")
+    local resume = Common.pending_return
+    Common.pending_return = nil
+    if not resume then return end
+    local tries = 0
+    local function attempt()
+        tries = tries + 1
+        local ok, FileManager = pcall(require, "apps/filemanager/filemanager")
+        local fm = ok and FileManager.instance
+        if fm then
+            local ran, err = pcall(resume, fm.pwnreader)
+            if not ran then
+                require("logger").warn("PwnReader: could not return to the list: " .. tostring(err))
+            end
+        elseif tries < 12 then
+            UIManager:scheduleIn(0.5, attempt)
+        end
+    end
+    UIManager:scheduleIn(0.6, attempt)
 end
 
 -- "Automatically mark as read": when the reader reaches the end of a downloaded PwnReader report.
@@ -87,6 +139,11 @@ function PwnReader:addToMainMenu(menu_items)
         text = _("PwnReader"),
         sorting_hint = "more_tools",
         sub_item_table = {
+            {
+                text = _("Back to report list"),
+                enabled_func = function() return require("pwnreader/ui/back").available(self.ui) end,
+                callback = function() self:onPwnReaderBackToList() end,
+            },
             {
                 text = _("Open PwnReader"),
                 keep_menu_open = true,
@@ -186,6 +243,18 @@ function PwnReader:addToMainMenu(menu_items)
                     settingItem(_("Check for updates on startup"), "check_on_startup"),
                     settingItem(_("Include pre-releases"), "include_prereleases"),
                     settingItem(_("Keep previous version backup"), "keep_backup"),
+                    {
+                        text = _("Code & Technical Content"),
+                        sub_item_table = {
+                            codeSetting(_("Smart code formatting in new downloads"), "smart_code"),
+                            codeSetting(_("Emphasise keywords and comments (bold/italic)"), "code_highlight"),
+                            codeSetting(_("Tidy file:line listings (grep output)"), "code_listing"),
+                            codeSetting(_("Show line numbers"), "code_numbers"),
+                            codeSetting(_("Wrap long lines"), "code_wrap"),
+                            codeSetting(_("Format JSON and XML (view only)"), "code_json"),
+                            codeSetting(_("Format HTTP bodies (view only)"), "code_http"),
+                        },
+                    },
                 },
             },
             {

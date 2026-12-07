@@ -119,6 +119,17 @@ function ReportDetails._display(plugin, app, report, opts)
                 end }
         end
     end
+    -- Smart Code Reader: code blocks from the loaded content, or the originals saved with the download.
+    local blocks = {}
+    if app.code then
+        blocks = app.code:blocksFor(report, downloaded, downloaded and app.library:epubPath(report.id) or nil)
+    end
+    if #blocks > 0 then
+        second[#second + 1] = { text = string.format(_("Code blocks (%d)"), #blocks), callback = function()
+            UIManager:close(viewer)
+            require("pwnreader/ui/code_viewer").open(app, report, blocks, 1)
+        end }
+    end
     second[#second + 1] = { text = _("Close"), callback = function() UIManager:close(viewer) end }
 
     viewer = TextViewer:new{

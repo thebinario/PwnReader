@@ -10,7 +10,10 @@ local MAX_BYTES = 16 * 1024
 local Prefs = {}
 Prefs.__index = Prefs
 
-Prefs.DEFAULTS = { density = "comfortable", show_date = true, show_progress = true, auto_mark_read = false }
+Prefs.DEFAULTS = { density = "comfortable", show_date = true, show_progress = true, auto_mark_read = false,
+    -- Smart Code Reader
+    smart_code = true, code_numbers = true, code_wrap = true, code_json = true, code_http = true, code_listing = true,
+    code_highlight = false } -- off by default: the HTML view uses MuPDF's thin Courier, less legible than the plain view
 local DENSITIES = { comfortable = true, compact = true }
 
 function Prefs.new(storage)
@@ -22,8 +25,8 @@ local function sanitize(raw)
     for k, v in pairs(Prefs.DEFAULTS) do out[k] = v end
     if type(raw) ~= "table" then return out end
     if DENSITIES[raw.density] then out.density = raw.density end
-    for _, k in ipairs({ "show_date", "show_progress", "auto_mark_read" }) do
-        if type(raw[k]) == "boolean" then out[k] = raw[k] end
+    for k, default in pairs(Prefs.DEFAULTS) do
+        if type(default) == "boolean" and type(raw[k]) == "boolean" then out[k] = raw[k] end
     end
     return out
 end

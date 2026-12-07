@@ -113,6 +113,16 @@ local function listMarker(line)
 end
 
 local render
+local CodeBlocks = require("pwnreader/domain/code_blocks")
+
+-- One code block as XHTML: the classic <pre><code>, or (Smart Code Reader) a language label plus a tagged <pre>.
+local function codeHtml(info, code, count)
+    if not M._smart_code then return "<pre><code>" .. escape(code) .. "</code></pre>" end
+    local lang = require("pwnreader/domain/language_detector").detect(info, code)
+    local label = require("pwnreader/services/code_block_service").label(lang)
+    return '<p class="codelabel">' .. escape(label:upper()) .. " &#183; " .. count .. (count == 1 and " line" or " lines")
+        .. "</p>" .. '<pre class="code lang-' .. lang .. '"><code>' .. escape(code) .. "</code></pre>"
+end
 
 local function renderBlocks(lines)
     local out = {}
@@ -125,6 +135,7 @@ local function renderBlocks(lines)
 
         elseif line:match("^%s*```") or line:match("^%s*~~~") then
             local fence = line:match("^%s*(```+)") or line:match("^%s*(~~~+)")
+            local info = line:match("^%s*```+%s*([^`]*)$") or line:match("^%s*~~~+%s*(.*)$") or ""
             local buf = {}
             i = i + 1
             while i <= n and not lines[i]:match("^%s*" .. fence:sub(1, 3)) do
@@ -132,7 +143,12 @@ local function renderBlocks(lines)
                 i = i + 1
             end
             i = i + 1 -- closing fence (or EOF)
-            out[#out + 1] = "<pre><code>" .. escape(table.concat(buf, "\n")) .. "</code></pre>"
+            out[#out + 1] = codeHtml(info, table.concat(buf, "\n"), #buf)
+
+        elseif line:match("^    %S") and CodeBlocks.indentedAt(lines, i) then
+            local nxt, buf = CodeBlocks.indentedAt(lines, i)
+            out[#out + 1] = codeHtml("", table.concat(buf, "\n"), #buf)
+            i = nxt
 
         elseif line:match("^%s*#+%s") then
             local hashes, title = line:match("^%s*(#+)%s+(.-)%s*#*%s*$")
@@ -221,9 +237,16 @@ render = function(markdown)
 end
 
 -- Convert Markdown text to an XHTML fragment.
-function M.toHtml(markdown)
+-- opts.smart_code: label fenced blocks with their language and line count and tag <pre> with a class.
+-- The code text itself is always the original, escaped; nothing is reformatted.
+function M.toHtml(markdown, opts)
     if type(markdown) ~= "string" then return "" end
-    return render(markdown)
+    local previous = M._smart_code
+    M._smart_code = opts and opts.smart_code or false
+    local ok, result = pcall(render, markdown)
+    M._smart_code = previous
+    if not ok then error(result, 0) end
+    return result
 end
 
 return M

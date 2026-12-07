@@ -41,7 +41,8 @@ function ReportService:download(id, report)
         return nil, Errors.new(K.NOT_FOUND, "this report has no public body to download")
     end
 
-    local ok, data = pcall(Epub.build, report)
+    local smart = not self.prefs or self.prefs:get().smart_code ~= false
+    local ok, data = pcall(Epub.build, report, { smart_code = smart })
     if not ok then
         return nil, Errors.new(K.INVALID_RESPONSE, "could not build EPUB: " .. tostring(data))
     end
@@ -49,11 +50,18 @@ function ReportService:download(id, report)
     if not path then return nil, werr end
     local _, ierr = self.library:add(report, #data)
     if ierr then return nil, ierr end
+    -- Keep the original code blocks for the offline Code Viewer (best effort: the EPUB already holds the code).
+    if self.code then self.code:saveBlocks(report.id, self.code.analyze(report.content)) end
     return path
 end
 
 function ReportService:remove(id)
-    return self.library:remove(id)
+    local ok, err = self.library:remove(id)
+    if ok and self.code then self.code:removeBlocks(id) end
+    return ok, err
 end
+
+-- Optional collaborators (set by App): prefs (Smart Code Reader switches) and the code block service.
+function ReportService:setCode(code, prefs) self.code, self.prefs = code, prefs end
 
 return ReportService
