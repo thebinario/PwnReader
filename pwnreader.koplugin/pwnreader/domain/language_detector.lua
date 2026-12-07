@@ -7,7 +7,7 @@ local Json = require("pwnreader/core/json")
 local D = {}
 
 D.LANGUAGES = { "python", "javascript", "typescript", "php", "go", "java", "cpp", "c", "bash", "powershell",
-    "sql", "http", "json", "xml", "html", "yaml", "terminal", "text" }
+    "sql", "http", "json", "xml", "html", "yaml", "terminal", "diff", "text" }
 local KNOWN = {}
 for _, l in ipairs(D.LANGUAGES) do KNOWN[l] = true end
 
@@ -18,7 +18,7 @@ local ALIASES = {
     ["c++"] = "cpp", cc = "cpp", cxx = "cpp", ["h"] = "c", yml = "yaml", htm = "html", xhtml = "html",
     request = "http", response = "http", httpie = "http", golang = "go", jsonc = "json", json5 = "json",
     plaintext = "text", txt = "text", plain = "text", none = "text", output = "terminal", log = "terminal",
-    mysql = "sql", postgresql = "sql", sqlite = "sql", svg = "xml", rss = "xml",
+    patch = "diff", udiff = "diff", mysql = "sql", postgresql = "sql", sqlite = "sql", svg = "xml", rss = "xml",
 }
 
 -- Normalise a declared language token ("```Python title=x") to one of D.LANGUAGES, or nil when unknown.
@@ -58,9 +58,50 @@ local function count(ls, pat)
     return n
 end
 
+-- Notes, comments and labels that authors put BEFORE a payload ("Response:", "# the server answers", "// output",
+-- "Note: ..."). Conservative: a line only counts when it is blank, a comment, or a short label/sentence ending in ":".
+local function preambleLine(l)
+    if not l:match("%S") then return true end
+    local t = l:gsub("^%s+", ""):gsub("%s+$", "")
+    if t:match("^//") or t:match("^/%*.*%*/$") or t:match("^<!%-%-.*%-%->$") or t:match("^%-%- ") then return true end
+    if t:match("^#") and not t:match("^#!") and not t:match("^#include") and not t:match("^#%[") then return true end
+    if t:match("^%*%*[^*]+%*%*:?$") then return true end
+    if #t <= 120 and t:sub(-1) == ":" and not t:match("^[%$>]") and not t:match("[{}<>\"=;|]") then return true end
+    if t:match("^[Nn]otes?:%s") or t:match("^NOTE:%s") then return true end
+    return false
+end
+
+D.MAX_PREAMBLE_LINES = 30
+
+-- Splits "notes before the payload" from the payload. Returns preamble (with its trailing newline), body; or nil when
+-- the text has no such leading notes. The preamble needs at least one non-blank line; the body must start with
+-- something that is not itself a note. Pure text slicing: preamble .. body == text, always.
+function D.splitPreamble(text)
+    if type(text) ~= "string" then return nil end
+    local pos, n, seen = 1, 0, false
+    while pos <= #text and n <= D.MAX_PREAMBLE_LINES do
+        local nl = text:find("\n", pos, true)
+        local line = text:sub(pos, (nl or #text + 1) - 1):gsub("\r$", "")
+        if not preambleLine(line) then break end
+        if line:match("%S") then seen = true end
+        if not nl then return nil end
+        pos = nl + 1
+        n = n + 1
+    end
+    if not seen or n > D.MAX_PREAMBLE_LINES or pos > #text or not text:sub(pos):match("%S") then return nil end
+    return text:sub(1, pos - 1), text:sub(pos)
+end
+
 -- Returns language, confidence ("high"|"low"). Never errors.
 function D.guess(text)
     if type(text) ~= "string" or not text:match("%S") then return "text", "low" end
+    -- Notes before a structured payload: the payload decides (only when it is JSON, HTTP or markup).
+    local pre, body = D.splitPreamble(text)
+    if pre then
+        local lang, confidence = D.guess(body)
+        if lang == "json" or lang == "http" or lang == "diff" then if confidence == "high" then return lang, "high" end
+        elseif lang == "xml" or lang == "html" then return lang, "high" end
+    end
     local sample = #text > 20000 and text:sub(1, 20000) or text
     local ls = lines(sample, 200)
     local first = firstNonEmpty(ls) or ""
@@ -69,6 +110,26 @@ function D.guess(text)
     -- HTTP request / response
     local method = trimmed:match("^(%u+)%s+%S+%s+HTTP/[%d%.]+%s*$")
     if (method and HTTP_METHODS[method]) or trimmed:match("^HTTP/[%d%.]+%s+%d%d%d") then return "http", "high" end
+
+    -- Unified diff / git patch: a git header, a hunk header, or a ---/+++ file pair.
+    for i, l in ipairs(ls) do
+        if l:match("^diff %-%-git ") or l:match("^@@ %-%d+,?%d* %+%d+,?%d* @@") then return "diff", "high" end
+        if l:match("^%-%-%- %S") and (ls[i + 1] or ""):match("^%+%+%+ %S") then return "diff", "high" end
+    end
+    -- A bare sequence of removed (-) and added (+) lines is a commit's change even without any header
+    -- ("- old" / "+ new", with or without a space after the sign). Needs BOTH signs, so a Markdown/YAML list of "-"
+    -- items, shell xtrace ("+ cmd") or "-rw-r--r--" listings alone never qualify, and the signed lines must make up at
+    -- least 60% of the non-blank lines (the rest may be context lines).
+    local plus, minus, nonblank = 0, 0, 0
+    for _, l in ipairs(ls) do
+        if l:match("%S") then
+            nonblank = nonblank + 1
+            local sign = l:sub(1, 1)
+            if sign == "+" and not l:match("^%+%+") then plus = plus + 1
+            elseif sign == "-" and not l:match("^%-%-") then minus = minus + 1 end
+        end
+    end
+    if plus >= 1 and minus >= 1 and (plus + minus) * 5 >= nonblank * 3 then return "diff", "high" end
 
     -- JSON (valid), tried before anything that looks at braces
     if trimmed:match("^[%[{]") and #sample < 400000 then

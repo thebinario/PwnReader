@@ -32,6 +32,17 @@ Smart Code Reader work on top of 0.3.1; the multi-provider work is a separate br
   a fresh Discover). Disabled outside PwnReader reports. Verified in the emulator.
 
 ### Fixed
+- Code with location references: `file:line:column` (compiler/ripgrep style), the `file:line:` separator of `grep -n`
+  and references that are only `file:line` (no code after them) are tidied into a `LINE[:COL]` column under a file
+  header. Host:port text and `file:41code` are not taken for references. Unit-tested only.
+- A bare sequence of removed (`-`) and added (`+`) lines is recognised as a commit's change (Diff) even without git
+  headers; both signs are required, so dash lists, shell xtrace and option lists are unaffected. Unit-tested only.
+- Git diffs: `diff`/`patch` blocks (declared, or detected from git/hunk/file headers) get their own language ("Diff"),
+  keep the `+`/`-` signs and show them on wrapped continuation rows too; optional bold/italic emphasis for added/removed
+  lines. Offline copies saved by an older version are classified again when opened (a declared `diff` used to end up as
+  "TypeScript"); their text is untouched. Verified in the emulator on report 4084889.
+- Blocks that start with notes or comments before the payload ("Response:", "# output", "Note: ...") are now recognised:
+  the payload (JSON/HTTP/XML) decides the language and is formatted, the notes are kept as they are. Unit-tested only.
 - Coming back from a report: closing a report opened from the PwnReader screen returns to the same tab, filters, loaded
   rows and page (no new request). Before, the screen stayed closed and the user had to reopen PwnReader. Verified in the emulator.
 - `file:line` code listings (grep -n style, e.g. report 4084889) looked unindented because the location prefix shifted

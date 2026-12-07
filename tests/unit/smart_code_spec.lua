@@ -332,6 +332,32 @@ describe("file:line listing view (grep -n style)", function()
             "lib/Other.php",
             " 7  }"))
     end)
+    it("understands file:line:column, the ':' separator of grep -n and compiler output", function()
+        eq(Format.listing(md(
+            "src/app.js:12:5:     const a = 1;",
+            "src/app.js:13:9:         if (a) {",
+            "src/app.js:140:1:     }")),
+            md("src/app.js", " 12:5  const a = 1;", " 13:9      if (a) {", "140:1  }"))
+        -- grep -n: "file:LINE:" then the line with its own indentation
+        eq(Format.listing(md("lib/A.php:41:    public function f() {", "lib/A.php:42:        return 1;", "lib/A.php:43:    }")),
+            md("lib/A.php", "41  public function f() {", "42      return 1;", "43  }"))
+        -- compiler style: the text after the position is a message, not code
+        eq(Format.listing(md("main.c:10:3: error: x undeclared", "main.c:11:7: warning: unused y", "util.c:2:1: note: here")),
+            md("main.c", "10:3  error: x undeclared", "11:7  warning: unused y", "util.c", " 2:1  note: here"))
+    end)
+    it("accepts references that are only file:line (no code after them)", function()
+        eq(Format.listing(md("lib/A.php:41", "lib/A.php:57", "lib/B.php:3:9", "lib/B.php:10")),
+            md("lib/A.php", " 41", " 57", "lib/B.php", "3:9", " 10"))
+        -- mixed: some lines with code, some bare references
+        eq(Format.listing(md("lib/A.php:41   foo();", "lib/A.php:57", "lib/A.php:60   bar();")),
+            md("lib/A.php", "41  foo();", "57", "60  bar();"))
+        -- host:port is not a source reference
+        eq(Format.listing(md("example.com:8080", "api.example.org:443", "db.internal.net:5432")), nil)
+        eq(Format.listing(md("a.php:1", "b.php:2")), nil, "still needs three")
+    end)
+    it("does not accept a number glued to code", function()
+        eq(Format.listing(md("a.php:41foo", "a.php:42bar", "a.php:43baz")), nil)
+    end)
     it("does not touch ordinary code, URLs with ports, or short/mixed text", function()
         eq(Format.listing(md("def f():", "    return 1", "x = 2")), nil)
         eq(Format.listing(md("see http://example.com:8080/x", "and host.local:22  ssh", "foo.bar:3 x")), nil)
@@ -351,5 +377,159 @@ describe("file:line listing view (grep -n style)", function()
         local original = svc:view(block, { original = true, width = 200 })
         contains(original, "lib/AccessManager.php:41   public function")
         eq(block.text, LISTING)
+    end)
+end)
+
+describe("Notes and comments before the payload", function()
+    local D = require("pwnreader/domain/language_detector")
+    local CB = require("pwnreader/domain/code_blocks")
+    local JSON_BODY = '{"status":"ok","data":{"id":1}}'
+
+    it("splits the notes from the payload losslessly", function()
+        local text = md("Response:", "", JSON_BODY)
+        local pre, body = D.splitPreamble(text)
+        eq(pre, md("Response:", "", "")); eq(body, JSON_BODY)
+        eq(pre .. body, text)
+        local pre2, body2 = D.splitPreamble(md("# the server answers", "// raw output", "NOTE: trimmed", "HTTP/1.1 200 OK", "A: b"))
+        eq(pre2, md("# the server answers", "// raw output", "NOTE: trimmed", "")); eq(body2, md("HTTP/1.1 200 OK", "A: b"))
+        local pre3, body3 = D.splitPreamble("Request:\r\nGET /a HTTP/1.1\r\nHost: x")
+        eq(pre3, "Request:\r\n"); eq(body3, "GET /a HTTP/1.1\r\nHost: x")
+    end)
+
+    it("detects the payload language behind the notes", function()
+        eq((D.guess(md("Response:", JSON_BODY))), "json")
+        eq((D.guess(md("// output of the API", "# status 200", JSON_BODY))), "json")
+        eq((D.guess(md("Request sent by the exploit:", "POST /api HTTP/1.1", "Host: a.test", "", "x=1"))), "http")
+        eq((D.guess(md("**Response**:", "<response><id>1</id></response>"))), "xml")
+        eq((D.detect(nil, md("Note: redacted", "HTTP/1.1 200 OK", "Server: x"))), "http")
+    end)
+
+    it("does not change blocks that are really code or prose", function()
+        eq((D.guess(md("# helper", "import requests", "print(requests.get(u))"))), "python")
+        eq((D.guess(md("// setup", "const a = require('x');", "console.log(a)"))), "javascript")
+        eq((D.guess(md("The server answers with a long sentence about nothing", "and another line of plain prose here"))), "text")
+        eq((D.guess(md("Response:", "just words after the label"))), "text")
+        eq(D.splitPreamble(md("{", '  "a": 1', "}")), nil)
+        eq(D.splitPreamble("only a note:"), nil)
+        eq(D.splitPreamble(""), nil); eq(D.splitPreamble(nil), nil)
+        eq(D.splitPreamble(md("#!/bin/sh", "echo hi")), nil, "a shebang is code, not a note")
+        eq(D.splitPreamble(md("$ curl x", "{}")), nil, "a prompt is code")
+        local many = {}
+        for i = 1, 40 do many[#many + 1] = "# note " .. i end
+        eq(D.splitPreamble(table.concat(many, NL) .. NL .. JSON_BODY), nil, "bounded preamble")
+    end)
+
+    it("formats only the payload, keeping the notes byte for byte, and Original is untouched", function()
+        local text = md("Response (200 OK):", "# trimmed", JSON_BODY)
+        local Service = require("pwnreader/services/code_block_service")
+        local svc = Service.new({ storage = nil, prefs = { get = function() return {} end } })
+        local block = { lang = "json", text = text, index = 1 }
+        local view, info = svc:view(block, { width = 80 })
+        contains(view, "Response (200 OK):"); contains(view, "# trimmed")
+        contains(view, '  "status": "ok",'); contains(view, '    "id": 1')
+        eq(info.reformatted, true)
+        local original = svc:view(block, { original = true, width = 200 })
+        contains(original, JSON_BODY)
+        eq(block.text, text)
+        -- HTTP with notes first: body JSON re-indented, headers and notes untouched
+        local http = md("Request:", "POST /x HTTP/1.1", "Host: a", "Content-Type: application/json", "", '{"a":[1,2]}')
+        local hv = svc:view({ lang = "http", text = http, index = 1 }, { width = 80 })
+        contains(hv, "Request:"); contains(hv, "Host: a"); contains(hv, '"a": [')
+        -- invalid payload after notes stays as it is
+        local bad = md("Response:", '{"a": ')
+        local bv = svc:view({ lang = "json", text = bad, index = 1 }, { width = 80 })
+        contains(bv, '{"a": ')
+    end)
+
+    it("extraction labels such a fenced block with the payload language", function()
+        local blocks = CB.extract(md("```", "Response:", JSON_BODY, "```"))
+        eq(#blocks, 1); eq(blocks[1].lang, "json"); eq(blocks[1].text, md("Response:", JSON_BODY))
+    end)
+end)
+
+describe("git diffs (additions and removals)", function()
+    local D = require("pwnreader/domain/language_detector")
+    local H = require("pwnreader/domain/syntax_highlight")
+    local CB = require("pwnreader/domain/code_blocks")
+    local DIFF = md("diff --git a/lib/A.php b/lib/A.php", "index 83db48f..bf2a3c1 100644", "--- a/lib/A.php", "+++ b/lib/A.php",
+        "@@ -41,7 +41,9 @@ class A {", "     public function getOwnerId(int $id): string {",
+        "-        $ownerId = $this->getOwnerId();", "+        $this->accessManager->checkPermissions($id, true);",
+        "+        $ownerId = $this->accessManager->getOwnerId($id);", "     }")
+
+    it("a bare sequence of removed and added lines is a commit's change, even without headers", function()
+        local seq = md("- test123", "+ test321", "- testzzz123", "+ testxxx321", "+ asd", "- dsad", "- asdasd", "+ fgdfsg")
+        eq((D.guess(seq)), "diff"); eq((D.detect(nil, seq)), "diff")
+        eq(select(2, D.detect(nil, seq)), "detected")
+        eq((D.guess(md("-old line", "+new line"))), "diff", "no space after the sign, one change")
+        eq((D.guess(md("-a", "+b", " context", "-c", "+d", " more context"))), "diff", "context lines allowed")
+        local blocks = CB.extract(md("```", "- test123", "+ test321", "```"))
+        eq(blocks[1].lang, "diff"); eq(blocks[1].text, md("- test123", "+ test321"))
+        -- notes before it still work
+        eq((D.guess(md("Fix:", "- test123", "+ test321"))), "diff")
+    end)
+
+    it("does not take lists, xtrace, option lists or prose for a diff (both signs are required)", function()
+        eq((D.guess(md("- item one", "- item two", "- item three"))), "text", "list of dashes only")
+        eq((D.guess(md("+ cd /tmp", "+ ls -l", "+ echo done"))), "text", "xtrace only has +")
+        eq((D.guess(md("-rw-r--r-- 1 root root 12 a", "-rw-r--r-- 1 root root 12 b", "-rw-r--r-- 1 root root 9 c"))) ~= "diff", true)
+        eq((D.guess(md("--verbose", "--output x", "-h"))) ~= "diff", true, "option list")
+        eq((D.guess(md("- one", "+ two", "this is a long prose sentence", "another prose sentence here", "and a third one", "and a fourth one"))) ~= "diff", true, "signed lines under 60%")
+        eq((D.guess(md("name: x", "items:", "  - a", "  - b"))) ~= "diff", true, "yaml list")
+    end)
+
+    it("is declared or detected from git/hunk/file-pair headers", function()
+        eq((D.detect("diff", "x")), "diff"); eq((D.detect("patch", "x")), "diff"); eq((D.detect("diff title=x", "x")), "diff")
+        eq((D.guess(DIFF)), "diff")
+        eq((D.guess(md("--- a/x", "+++ b/x", "@@ -1 +1 @@", "-a", "+b"))), "diff")
+        eq((D.guess(md("@@ -1,3 +1,4 @@", " keep", "+new"))), "diff")
+        eq((D.guess(md("Fix applied:", "diff --git a/x b/x", "--- a/x", "+++ b/x", "-a", "+b"))), "diff")
+        eq((D.guess(md("--- title ---", "some text"))), "text")
+        eq((D.detect("git", md("git commit -m x"))) ~= "diff", true, "```git is a command, not a diff")
+    end)
+
+    it("extracts diff blocks with the exact text", function()
+        local blocks = CB.extract(md("```diff", "-old", "+new", " same", "```"))
+        eq(#blocks, 1); eq(blocks[1].lang, "diff"); eq(blocks[1].text, md("-old", "+new", " same"))
+    end)
+
+    it("keeps the sign on wrapped continuation rows so a removal never looks like an addition or context", function()
+        local long = "-" .. string.rep("a", 60)
+        local r = Format.render(md("@@ -1 +1 @@", long, "+" .. string.rep("b", 60), " " .. string.rep("c", 60), "--- a/x"),
+            { wrap = true, width = 30, numbers = true, diff = true })
+        local text = {}
+        for _, row in ipairs(r.rows) do text[#text + 1] = row.text end
+        local joined = table.concat(text, NL)
+        contains(joined, "-" .. Format.WRAP_MARK); contains(joined, "+" .. Format.WRAP_MARK); contains(joined, " " .. Format.WRAP_MARK)
+        for _, row in ipairs(r.rows) do
+            if row.n == nil then
+                local first = row.text:sub(1, 1)
+                truthy(first == "-" or first == "+" or first == " ", "continuation starts with its sign: " .. row.text)
+            end
+        end
+        -- numbering still counts original lines; the plain render is unchanged without the diff flag
+        eq(r.original_lines, 5)
+        local plain = Format.render(long, { wrap = true, width = 30 })
+        eq(plain.rows[2].text:sub(1, #Format.WRAP_MARK), Format.WRAP_MARK)
+    end)
+
+    it("view: Original is untouched and the view only differs by wrapping marks", function()
+        local Service = require("pwnreader/services/code_block_service")
+        local svc = Service.new({ storage = nil, prefs = { get = function() return {} end } })
+        local block = { lang = "diff", text = DIFF, index = 1 }
+        local view, info = svc:view(block, { width = 100 })
+        contains(view, "-        $ownerId = $this->getOwnerId();"); contains(view, "+        $ownerId = $this->accessManager")
+        eq(info.reformatted, false)
+        eq(select(2, svc:view(block, { original = true, width = 100 })).reformatted, false)
+        eq(Service.label("diff"), "Diff"); eq(Service.extension("diff"), "diff")
+        eq(block.text, DIFF)
+    end)
+
+    it("emphasis: added lines and headers bold, removed lines grey italic, context plain; text unchanged", function()
+        local function cls(line) local o = {} for _, s in ipairs(H.line("diff", line)) do o[#o + 1] = (s.cls or "-") .. ":" .. s.text end return table.concat(o, "|") end
+        eq(cls("+added"), "k:+added"); eq(cls("-removed"), "c:-removed"); eq(cls(" context"), "-: context")
+        eq(cls("@@ -1 +1 @@"), "k:@@ -1 +1 @@"); eq(cls("--- a/x"), "k:--- a/x"); eq(cls("diff --git a/x b/x"), "k:diff --git a/x b/x")
+        truthy(H.segmenter("diff"))
+        local html = H.toHtml(Format.render(DIFF, { diff = true, segmenter = H.segmenter("diff") }).rows, 0)
+        contains(html, "<b>+        $this-&gt;accessManager"); contains(html, "<i>")
     end)
 end)
