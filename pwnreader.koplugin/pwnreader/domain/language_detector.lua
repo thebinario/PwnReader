@@ -58,9 +58,50 @@ local function count(ls, pat)
     return n
 end
 
+-- Notes, comments and labels that authors put BEFORE a payload ("Response:", "# the server answers", "// output",
+-- "Note: ..."). Conservative: a line only counts when it is blank, a comment, or a short label/sentence ending in ":".
+local function preambleLine(l)
+    if not l:match("%S") then return true end
+    local t = l:gsub("^%s+", ""):gsub("%s+$", "")
+    if t:match("^//") or t:match("^/%*.*%*/$") or t:match("^<!%-%-.*%-%->$") or t:match("^%-%- ") then return true end
+    if t:match("^#") and not t:match("^#!") and not t:match("^#include") and not t:match("^#%[") then return true end
+    if t:match("^%*%*[^*]+%*%*:?$") then return true end
+    if #t <= 120 and t:sub(-1) == ":" and not t:match("^[%$>]") and not t:match("[{}<>\"=;|]") then return true end
+    if t:match("^[Nn]otes?:%s") or t:match("^NOTE:%s") then return true end
+    return false
+end
+
+D.MAX_PREAMBLE_LINES = 30
+
+-- Splits "notes before the payload" from the payload. Returns preamble (with its trailing newline), body; or nil when
+-- the text has no such leading notes. The preamble needs at least one non-blank line; the body must start with
+-- something that is not itself a note. Pure text slicing: preamble .. body == text, always.
+function D.splitPreamble(text)
+    if type(text) ~= "string" then return nil end
+    local pos, n, seen = 1, 0, false
+    while pos <= #text and n <= D.MAX_PREAMBLE_LINES do
+        local nl = text:find("\n", pos, true)
+        local line = text:sub(pos, (nl or #text + 1) - 1):gsub("\r$", "")
+        if not preambleLine(line) then break end
+        if line:match("%S") then seen = true end
+        if not nl then return nil end
+        pos = nl + 1
+        n = n + 1
+    end
+    if not seen or n > D.MAX_PREAMBLE_LINES or pos > #text or not text:sub(pos):match("%S") then return nil end
+    return text:sub(1, pos - 1), text:sub(pos)
+end
+
 -- Returns language, confidence ("high"|"low"). Never errors.
 function D.guess(text)
     if type(text) ~= "string" or not text:match("%S") then return "text", "low" end
+    -- Notes before a structured payload: the payload decides (only when it is JSON, HTTP or markup).
+    local pre, body = D.splitPreamble(text)
+    if pre then
+        local lang, confidence = D.guess(body)
+        if lang == "json" or lang == "http" then if confidence == "high" then return lang, "high" end
+        elseif lang == "xml" or lang == "html" then return lang, "high" end
+    end
     local sample = #text > 20000 and text:sub(1, 20000) or text
     local ls = lines(sample, 200)
     local first = firstNonEmpty(ls) or ""

@@ -145,9 +145,12 @@ local function prepare(block, prefs, original)
     if not original then
         local listing = prefs.code_listing ~= false and Format.listing(text)
         if listing then return listing, false end
-        if block.lang == "json" and prefs.code_json ~= false then text = Format.prettyJson(text) or text
-        elseif block.lang == "http" and prefs.code_http ~= false then text = (Format.http(text, prefs.code_json ~= false))
-        elseif (block.lang == "xml" or block.lang == "html") and prefs.code_json ~= false then text = Format.xml(text) or text end
+        if block.lang == "json" and prefs.code_json ~= false then text = Format.withPreamble(text, Format.prettyJson) or text
+        elseif block.lang == "http" and prefs.code_http ~= false then
+            text = Format.withPreamble(text, function(body) return (Format.http(body, prefs.code_json ~= false)) end) or text
+        elseif (block.lang == "xml" or block.lang == "html") and prefs.code_json ~= false then
+            text = Format.withPreamble(text, Format.xml) or text
+        end
     end
     return text, numbers
 end

@@ -206,6 +206,16 @@ function F.listing(text)
     return table.concat(out, "\n")
 end
 
+-- Applies `fn` (a formatter taking the payload text and returning new text or nil) to the payload that follows leading
+-- notes/comments, keeping the notes byte for byte. Without notes it is simply fn(text).
+function F.withPreamble(text, fn)
+    local pre, body = require("pwnreader/domain/language_detector").splitPreamble(text)
+    if not pre then return fn(text) end
+    local out = fn(body)
+    if not out then return nil end
+    return pre .. out
+end
+
 local UTF8_CHAR = "[%z\1-\127\194-\244][\128-\191]*"
 
 -- Split a line into chunks of at most `width` characters (UTF-8 aware).

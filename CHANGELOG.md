@@ -27,6 +27,8 @@ versioning: [SemVer](https://semver.org/).
   a fresh Discover). Disabled outside PwnReader reports. Verified in the emulator.
 
 ### Fixed
+- Blocks that start with notes or comments before the payload ("Response:", "# output", "Note: ...") are now recognised:
+  the payload (JSON/HTTP/XML) decides the language and is formatted, the notes are kept as they are. Unit-tested only.
 - Coming back from a report: closing a report opened from the PwnReader screen returns to the same tab, filters, loaded
   rows and page (no new request). Before, the screen stayed closed and the user had to reopen PwnReader. Verified in the emulator.
 - `file:line` code listings (grep -n style, e.g. report 4084889) looked unindented because the location prefix shifted
